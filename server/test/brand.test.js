@@ -104,8 +104,14 @@ test('brand: serialization preserves the replacer and omits protected records', 
   assert.equal(readable({ id: 'why-airguard', missing: undefined, nested: { id: 'nested-secret', keep: 'shown' } }, displayText), '{"nested":{"keep":"shown"}}');
   assert.equal(readable({ outer: { id: 'nested-secret', keep: 'shown' } }, displayText), '{"outer":{"keep":"shown"}}');
   assert.equal(readable({ proof: 7 }, (value, key) => typeof value === 'number' ? value * 2 : value), '{"proof":14}');
+  const historicalNote = {
+    'README.md': 'it was `airguard-LAB`, and before 2026-11-28 `meridian-air-LAB`',
+    'CLAUDE.md': 'it was airguard-LAB, and meridian-air-LAB before 2026-11-28',
+  };
   for (const file of ['README.md', 'CLAUDE.md']) {
-    const text = historicalNames(readFileSync(join(root, file), 'utf8'));
+    const source = readFileSync(join(root, file), 'utf8');
+    assert.equal(source.split(historicalNote[file]).length - 1, 1, `${file} preserves its exact dated rename note once`);
+    const text = historicalNames(source);
     assert.ok(!text.includes('airguard-LAB'), `${file} permits only its exact historical rename note`);
     assert.ok(!text.includes('meridian-air-LAB'), `${file} permits only its exact historical rename note`);
   }
