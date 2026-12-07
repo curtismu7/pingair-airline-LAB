@@ -1,6 +1,6 @@
 // Hand-off targets. A use case whose route is Hand off (or Here + go deeper) names the standalone app that covers it. The link to that app is built
 // only from this fixed allow-list (app id -> lab-proxy path), never from anything typed or read from the address bar, so there is no open redirect.
-// Only when this page itself is served under the lab proxy (its path starts with /meridian-air/) is there a link, and then it is RELATIVE: the
+// Only when this page itself is served under the lab proxy (its path starts with /pingair-airline/) is there a link, and then it is RELATIVE: the
 // other app sits beside this one under the same proxy. Served on its own port, the page says "Start <app> from the Shelf" and shows no link.
 // What travels in the link: ids only (from, uc, vertical, user = the persona id). Never a token, a secret, a cookie or user data. The card lists
 // exactly what handoffCarry returns, and handoffHref builds the query from the same list (one source of truth).
@@ -44,7 +44,7 @@ export const PROXY_PATHS = Object.freeze({
   "token-workbench": "/token-workbench/",
   "worker-demo": "/worker-demo/",
 });
-export const SELF_PREFIX = "/meridian-air/";
+export const SELF_PREFIX = "/pingair-airline/";
 const ID = /^[A-Za-z0-9.-]{1,40}$/;
 
 export const ROUTE_LABEL = { Here: "Runs here", "Here + go deeper": "Runs here, go deeper", "Hand off": "Hands off", Guide: "Guide" };
@@ -59,14 +59,14 @@ export const appsText = (r) => appsOf(r).join(" or ");
 // (the persona id, e.g. alex.morgan) is carried only when it is id-shaped too.
 export function handoffCarry(uc, vertical, user) {
   if (!ID.test(String(uc)) || !ID.test(String(vertical))) return null;
-  const out = [["from", "meridian-air"], ["uc", String(uc)], ["vertical", String(vertical)]];
+  const out = [["from", "pingair-airline"], ["uc", String(uc)], ["vertical", String(vertical)]];
   if (typeof user === "string" && ID.test(user)) out.push(["user", user]);
   return out;
 }
 
 // The relative link to `app` for use case `uc` in `vertical` (and `user`), or null when there must be no link. The prefix check runs on the
 // pathname with repeated slashes folded (the proxy folds them too); the climb counts the segments of the pathname as the browser resolves it,
-// empty ones included, so "/meridian-air//" still lands on "/<app>/".
+// empty ones included, so "/pingair-airline//" still lands on "/<app>/".
 export function handoffHref(app, uc, vertical, pathname, user) {
   if (typeof pathname !== "string" || !pathname.replace(/\/{2,}/g, "/").startsWith(SELF_PREFIX)) return null;
   if (typeof app !== "string" || !Object.hasOwn(PROXY_PATHS, app)) return null;

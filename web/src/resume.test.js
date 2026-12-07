@@ -60,9 +60,9 @@ describe("what resume stores", () => {
 
 describe("takeReturn", () => {
   test("a known app and an id: returned, and the two params leave the address bar (path, other params and hash kept)", () => {
-    window.history.replaceState(null, "", "/meridian-air/?returned=a2a-lab&uc=UC47&x=1#reel");
+    window.history.replaceState(null, "", "/pingair-airline/?returned=a2a-lab&uc=UC47&x=1#reel");
     expect(takeReturn()).toEqual({ app: "a2a-lab", uc: "UC47" });
-    expect(window.location.pathname + window.location.search + window.location.hash).toBe("/meridian-air/?x=1#reel");
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe("/pingair-airline/?x=1#reel");
   });
 
   test("unknown app, bad ids or repeats: null, and the query is still cleaned", () => {

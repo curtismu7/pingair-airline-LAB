@@ -31,7 +31,7 @@ export const AGENT_APP_NAME = 'Meridian Air LAB Agent';
 export const GATEWAY_AUDIENCE = 'https://api.ping.demo:3036/mcp';
 export const GATEWAY_SCOPE = 'gateway:mcp:invoke';
 export const AGENT_GATEWAY_URL = 'https://agent-gateway.ai-demo.ping-devops.com/mcp';
-export const REDIRECT_URIS = ['https://local.ping-devops.com:8443/meridian-air/callback', 'http://127.0.0.1:7832/callback'];
+export const REDIRECT_URIS = ['https://local.ping-devops.com:8443/pingair-airline/callback', 'http://127.0.0.1:7832/callback'];
 export const OIDC_SCOPES = ['openid', 'profile', 'email'];
 // The scope that gets the agent into the token (exchange 1 and the agent's client-credentials token ask for it). The default for the lab's MA_AGENT_SCOPE.
 export const AGENT_SCOPE = 'agent:invoke';

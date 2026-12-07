@@ -133,7 +133,7 @@ function reasonOf(r, realKey) {
 
 function bodyFor(k, { tenant, realKey, userRef, model, expiry }) {
   return {
-    ObjectMeta: { Kind: 'AgentAccessKey', Tenant: tenant, ID: Buffer.from(`${tenant}@@@default@@@${k.name}`).toString('base64'), Name: k.name, Namespace: 'default', Labels: { Map: {} }, CTags: { Map: { capability: 'llm-gateway', env: 'demo', protection: 'governed', purpose: k.guard ? 'airguard-real-ma7' : 'airguard-real-ma2-ma3', source: 'airguard-lab' } } },
+    ObjectMeta: { Kind: 'AgentAccessKey', Tenant: tenant, ID: Buffer.from(`${tenant}@@@default@@@${k.name}`).toString('base64'), Name: k.name, Namespace: 'default', Labels: { Map: {} }, CTags: { Map: { capability: 'llm-gateway', env: 'demo', protection: 'governed', purpose: k.guard ? 'airguard-real-ma7' : 'airguard-real-ma2-ma3', source: 'pingair-airline-lab' } } },
     Spec: { Provider: 'anthropic', RealKey: realKey, UserRef: userRef, AllowedModels: { Elems: [model] }, RPMLimit: k.rpm, TPMLimit: TPM, BudgetUSD: k.budget, BudgetDuration: 'monthly', NotAfter: expiry, Revoked: false, Scopes: { Elems: ['llm'] }, ...(k.guard ? { AIGuardConfig: GUARD } : {}) },
   };
 }
@@ -232,7 +232,7 @@ async function main() {
   if (!o.apply) return;
 
   fs.mkdirSync(o.backupDir, { recursive: true, mode: 0o700 });
-  const backup = path.join(o.backupDir, `airguard-lab.env.${new Date().toISOString().replace(/[:.]/g, '-')}`);
+  const backup = path.join(o.backupDir, `pingair-airline-lab.env.${new Date().toISOString().replace(/[:.]/g, '-')}`);
   fs.writeFileSync(backup, fs.readFileSync(o.envFile), { mode: 0o600, flag: 'wx' });
   const virtual = {}; const created = [];
   const state = () => `${created.length ? created.map((n) => `${n} created`).join('; ') : 'nothing created'}; the .env is unchanged`;

@@ -30,10 +30,10 @@ export function buildPack() {
   const why = story.talkTrack.find((t) => t.id === 'why-airguard').say;
   return {
     schema: 'demo-content-pack/1',
-    id: 'airguard-lab',
+    id: 'pingair-airline-lab',
     title: 'AirGuard Airlines LAB',
     version,
-    demo: { id: 'airguard-lab', name: 'AirGuard Airlines LAB', catalog: 'D24', baseUrl: 'http://localhost:5600', doctor: '/api/health', tags: ['airguard', 'token-exchange', 'act-claim', 'authorize', 'gateway', 'step-up', 'hitl', 'ciba', 'attacks', 'simulated'] },
+    demo: { id: 'pingair-airline-lab', name: 'AirGuard Airlines LAB', catalog: 'D24', baseUrl: 'http://localhost:5600', doctor: '/api/health', tags: ['airguard', 'token-exchange', 'act-claim', 'authorize', 'gateway', 'step-up', 'hitl', 'ciba', 'attacks', 'simulated'] },
     glossary: [
       { id: 'airguard', term: 'Passenger-facing agent', definition: `An AI agent that acts for a passenger: it books a seat, rebooks a stranded traveller, issues a refund. ${NOTE}`, aliases: ['passenger agent'] },
       { id: 'delegation', term: 'Delegation with an act claim', definition: `RFC 8693 token exchange mints a delegated token whose sub is the customer and whose act claim names the agent. Delegation, not impersonation. ${NOTE}`, aliases: ['act claim', 'on behalf of'] },

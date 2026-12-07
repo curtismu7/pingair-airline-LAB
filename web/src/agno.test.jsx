@@ -254,7 +254,7 @@ describe("hand-off and go deeper", () => {
     const card = within(turn).getByTestId("handoff-card");
     expect(card.textContent).not.toMatch(/named in lab entry|Carried|Never carried/);
     const summary = screen.getByTestId("handoff-summary");
-    expect([...summary.querySelectorAll("dt")].map((d) => `${d.textContent}=${d.nextElementSibling.textContent}`).join("")).toBe("from=meridian-airuc=UC2.6vertical=airlinesuser=emma.hartley");
+    expect([...summary.querySelectorAll("dt")].map((d) => `${d.textContent}=${d.nextElementSibling.textContent}`).join("")).toBe("from=pingair-airlineuc=UC2.6vertical=airlinesuser=emma.hartley");
     expect(summary.textContent).toMatch(/Never carried/);
     expect(within(screen.getByTestId("uc-UC2.6")).getByTestId("route-tag").getAttribute("title")).toMatch(/routing table: the governance\/agentcore lab shows this deeper/);
     expect(within(card).getByTestId("handoff-open-shelf").textContent).toMatch(/Start agentcore-pingone-demo from the Shelf/);
@@ -289,13 +289,13 @@ describe("hand-off and go deeper", () => {
   });
 
   test("under the lab proxy the Open button carries a relative path from the allow-list with ids only", async () => {
-    window.history.replaceState(null, "", "/meridian-air/");
+    window.history.replaceState(null, "", "/pingair-airline/");
     await boot();
     const u = userEvent.setup();
     await u.click(screen.getByTestId("uc-UC2.6"));
     const open = screen.getByTestId("handoff-open");
     expect(open.textContent).toBe("Open agentcore-pingone-demo");
-    expect(open.getAttribute("data-href")).toBe("../agentcore-pingone/?from=meridian-air&uc=UC2.6&vertical=airlines&user=emma.hartley");
+    expect(open.getAttribute("data-href")).toBe("../agentcore-pingone/?from=pingair-airline&uc=UC2.6&vertical=airlines&user=emma.hartley");
     // the evidence summary lists exactly what the link carries, in order
     const summary = screen.getByTestId("handoff-summary");
     expect([...summary.querySelectorAll("dt")].map((d) => `${d.textContent}=${d.nextElementSibling.textContent}`)).toEqual([...new URLSearchParams(open.getAttribute("data-href").split("?")[1])].map(([k, v]) => `${k}=${v}`));
@@ -303,7 +303,7 @@ describe("hand-off and go deeper", () => {
     await screen.findByTestId("turn-answer");
     // go deeper lives in the evidence column for that run, not in the reply (owner, 2026-11-09)
     expect(within(screen.getAllByTestId("turn")[1]).queryByTestId("go-deeper")).toBeNull();
-    expect(within(screen.getByTestId("evidence-column")).getByTestId("deeper-open").getAttribute("data-href")).toBe("../meridian-a2a-hop/?from=meridian-air&uc=MA1&vertical=airlines&user=emma.hartley");
+    expect(within(screen.getByTestId("evidence-column")).getByTestId("deeper-open").getAttribute("data-href")).toBe("../meridian-a2a-hop/?from=pingair-airline&uc=MA1&vertical=airlines&user=emma.hartley");
   });
 
   test("a Here + go deeper run names the deeper lab in the evidence column (not the reply); off the proxy it says to start it from the Shelf", async () => {
@@ -319,30 +319,30 @@ describe("hand-off and go deeper", () => {
     expect(deeper.textContent).toMatch(/Start meridian-a2a-hop from the Shelf/);
   });
 
-  test("handoffHref: only under /meridian-air/, only allow-listed apps, only id-shaped values, always relative", () => {
-    expect(handoffHref("a2a-lab", "UC2", "airlines", "/meridian-air/")).toBe("../a2a-lab/?from=meridian-air&uc=UC2&vertical=airlines");
-    expect(handoffHref("gateway-suite-lab", "UC-TOOL3", "retail", "/meridian-air/index.html")).toBe("../gateway-suite/?from=meridian-air&uc=UC-TOOL3&vertical=retail");
+  test("handoffHref: only under /pingair-airline/, only allow-listed apps, only id-shaped values, always relative", () => {
+    expect(handoffHref("a2a-lab", "UC2", "airlines", "/pingair-airline/")).toBe("../a2a-lab/?from=pingair-airline&uc=UC2&vertical=airlines");
+    expect(handoffHref("gateway-suite-lab", "UC-TOOL3", "retail", "/pingair-airline/index.html")).toBe("../gateway-suite/?from=pingair-airline&uc=UC-TOOL3&vertical=retail");
     expect(handoffHref("a2a-lab", "UC2", "airlines", "/")).toBeNull();
-    expect(handoffHref("a2a-lab", "UC2", "airlines", "/other/meridian-air/")).toBeNull();
-    expect(handoffHref("cimd", "UC43", "airlines", "/meridian-air/")).toBe("../cimd-lab/?from=meridian-air&uc=UC43&vertical=airlines");
-    expect(handoffHref("pingfederate", "UC-LOGIN-PF", "airlines", "/meridian-air/")).toBe("../pingfederate-lab/?from=meridian-air&uc=UC-LOGIN-PF&vertical=airlines"); // owner confirmed 2026-11-09
-    expect(handoffHref("id-jag-standalone", "UC40", "airlines", "/meridian-air/")).toBe("../id-jag-kit/?from=meridian-air&uc=UC40&vertical=airlines");
-    expect(handoffHref("muse", "UC48", "airlines", "/meridian-air/")).toBe("../muse/?from=meridian-air&uc=UC48&vertical=airlines"); // routed 2026-11-09
-    expect(handoffHref("pingone-signin", "UC-LOGIN", "airlines", "/meridian-air/")).toBe("../pingone-signin-lab/?from=meridian-air&uc=UC-LOGIN&vertical=airlines");
-    expect(handoffHref("nowhere-lab", "UC1", "airlines", "/meridian-air/")).toBeNull(); // not on the list
-    expect(handoffHref("a2a-lab", "UC2", "airlines", "/meridian-air/", "emma.hartley")).toBe("../a2a-lab/?from=meridian-air&uc=UC2&vertical=airlines&user=emma.hartley");
-    expect(handoffHref("a2a-lab", "UC2", "airlines", "/meridian-air/", "a b&c=d")).toBe("../a2a-lab/?from=meridian-air&uc=UC2&vertical=airlines"); // a user that is not an id is left out
-    expect(handoffCarry("UC2", "airlines", "a b")).toEqual([["from", "meridian-air"], ["uc", "UC2"], ["vertical", "airlines"]]);
+    expect(handoffHref("a2a-lab", "UC2", "airlines", "/other/pingair-airline/")).toBeNull();
+    expect(handoffHref("cimd", "UC43", "airlines", "/pingair-airline/")).toBe("../cimd-lab/?from=pingair-airline&uc=UC43&vertical=airlines");
+    expect(handoffHref("pingfederate", "UC-LOGIN-PF", "airlines", "/pingair-airline/")).toBe("../pingfederate-lab/?from=pingair-airline&uc=UC-LOGIN-PF&vertical=airlines"); // owner confirmed 2026-11-09
+    expect(handoffHref("id-jag-standalone", "UC40", "airlines", "/pingair-airline/")).toBe("../id-jag-kit/?from=pingair-airline&uc=UC40&vertical=airlines");
+    expect(handoffHref("muse", "UC48", "airlines", "/pingair-airline/")).toBe("../muse/?from=pingair-airline&uc=UC48&vertical=airlines"); // routed 2026-11-09
+    expect(handoffHref("pingone-signin", "UC-LOGIN", "airlines", "/pingair-airline/")).toBe("../pingone-signin-lab/?from=pingair-airline&uc=UC-LOGIN&vertical=airlines");
+    expect(handoffHref("nowhere-lab", "UC1", "airlines", "/pingair-airline/")).toBeNull(); // not on the list
+    expect(handoffHref("a2a-lab", "UC2", "airlines", "/pingair-airline/", "emma.hartley")).toBe("../a2a-lab/?from=pingair-airline&uc=UC2&vertical=airlines&user=emma.hartley");
+    expect(handoffHref("a2a-lab", "UC2", "airlines", "/pingair-airline/", "a b&c=d")).toBe("../a2a-lab/?from=pingair-airline&uc=UC2&vertical=airlines"); // a user that is not an id is left out
+    expect(handoffCarry("UC2", "airlines", "a b")).toEqual([["from", "pingair-airline"], ["uc", "UC2"], ["vertical", "airlines"]]);
     expect(handoffCarry("UC2&x", "airlines", "emma.hartley")).toBeNull();
     // doubled slashes: the prefix check folds them, and the link still resolves to the other app at the proxy root
-    for (const where of ["/meridian-air/", "/meridian-air/index.html", "/meridian-air//", "//meridian-air/", "/meridian-air//index.html"]) {
+    for (const where of ["/pingair-airline/", "/pingair-airline/index.html", "/pingair-airline//", "//pingair-airline/", "/pingair-airline//index.html"]) {
       const href = handoffHref("a2a-lab", "UC2", "airlines", where, "alex.morgan");
       expect(href, where).not.toBeNull();
       expect(new URL(href, `http://lab.example${where}`).pathname, where).toBe("/a2a-lab/");
     }
-    expect(handoffHref("__proto__", "UC2", "airlines", "/meridian-air/")).toBeNull();
-    expect(handoffHref("a2a-lab", "UC2&evil=1", "airlines", "/meridian-air/")).toBeNull();
-    expect(handoffHref("a2a-lab", "UC2", "//evil.example", "/meridian-air/")).toBeNull();
+    expect(handoffHref("__proto__", "UC2", "airlines", "/pingair-airline/")).toBeNull();
+    expect(handoffHref("a2a-lab", "UC2&evil=1", "airlines", "/pingair-airline/")).toBeNull();
+    expect(handoffHref("a2a-lab", "UC2", "//evil.example", "/pingair-airline/")).toBeNull();
     for (const p of Object.values(PROXY_PATHS)) expect(p).toMatch(/^\/[a-z0-9-]+\/$/);
     const apps = new Set(Object.values(HANDOFF_DATA.routes).flatMap((r) => [r.app, r.also]).filter(Boolean));
     for (const id of apps) expect(Object.hasOwn(PROXY_PATHS, id), id).toBe(true);
@@ -350,12 +350,12 @@ describe("hand-off and go deeper", () => {
 
   test("a hand-off with a second app (UC39) offers both: two Open buttons under the proxy, two Shelf lines off it", () => {
     const uc = { id: "UC39", route: { route: "Hand off", app: "agent-kill-switch", also: "agent-registry-demo", basis: "owner decision 2026-11-09" } };
-    window.history.replaceState(null, "", "/meridian-air/");
+    window.history.replaceState(null, "", "/pingair-airline/");
     render(<HandoffCard uc={uc} vertical="airlines" userId="emma.hartley" />);
     expect(screen.getByTestId("turn-handoff-say").textContent).toBe("This is handled in agent-kill-switch or agent-registry-demo, its own app.");
-    expect(screen.getByTestId("handoff-open").getAttribute("data-href")).toBe("../agent-kill-switch/?from=meridian-air&uc=UC39&vertical=airlines&user=emma.hartley");
+    expect(screen.getByTestId("handoff-open").getAttribute("data-href")).toBe("../agent-kill-switch/?from=pingair-airline&uc=UC39&vertical=airlines&user=emma.hartley");
     expect(screen.getByTestId("handoff-open-also").textContent).toBe("Or open agent-registry-demo");
-    expect(screen.getByTestId("handoff-open-also").getAttribute("data-href")).toBe("../agent-registry-demo/?from=meridian-air&uc=UC39&vertical=airlines&user=emma.hartley");
+    expect(screen.getByTestId("handoff-open-also").getAttribute("data-href")).toBe("../agent-registry-demo/?from=pingair-airline&uc=UC39&vertical=airlines&user=emma.hartley");
     cleanup();
     window.history.replaceState(null, "", "/");
     render(<HandoffCard uc={uc} vertical="airlines" userId="emma.hartley" />);
@@ -483,7 +483,7 @@ describe("the llama.cpp brain (Step 2)", () => {
 
 describe("Agent to agent page (owner, 2026-11-09: keep it)", () => {
   test("typing UC2's chip runs it here: the Agent to agent tab appears, #page-a2a shows UC2's delegation hops, and Go deeper points at a2a-lab", async () => {
-    window.history.replaceState(null, "", "/meridian-air/");
+    window.history.replaceState(null, "", "/pingair-airline/");
     const kinds = ["sign-in", "actor-token", "consent", "a2a-exchange-1", "actor-token", "a2a-exchange-2", "a2a-agent-card", "a2a-protocol-message", "gateway-check", "authorize-decision", "tool-dispatched"];
     const json = (status, body) => Promise.resolve({ ok: status < 300, status, json: () => Promise.resolve(body) });
     await boot({ runAnswer: (id) => { const b = runBody(decodeURIComponent(id)); b.run.hops = kinds.map((kind, i) => ({ ...b.run.hops[0], n: i + 1, kind, label: kind })); return json(200, b); } });
@@ -499,7 +499,7 @@ describe("Agent to agent page (owner, 2026-11-09: keep it)", () => {
     expect(within(turn).queryByTestId("go-deeper")).toBeNull();
     const ev = screen.getByTestId("evidence-column");
     expect(within(ev).getByTestId("go-deeper").textContent).toMatch(/Go deeper in meridian-a2a-hop/);
-    expect(within(ev).getByTestId("deeper-open").getAttribute("data-href")).toBe("../meridian-a2a-hop/?from=meridian-air&uc=UC2&vertical=airlines&user=emma.hartley");
+    expect(within(ev).getByTestId("deeper-open").getAttribute("data-href")).toBe("../meridian-a2a-hop/?from=pingair-airline&uc=UC2&vertical=airlines&user=emma.hartley");
     expect(screen.getByTestId("nav-page-a2a").textContent).toBe("Agent to agent"); // the page's entry under More pages
     await u.selectOptions(screen.getByTestId("nav-more"), "page-a2a");
     expect(window.location.hash).toBe("#page-a2a");
@@ -819,7 +819,7 @@ describe("a chat turn is the message and one reply (owner, 2026-11-09)", () => {
   });
 
   test("a hand-off turn (UC2.6, UC2 runs here since #24) is one line plus the Open button and Preview here", async () => {
-    window.history.replaceState(null, "", "/meridian-air/");
+    window.history.replaceState(null, "", "/pingair-airline/");
     await boot();
     const u = userEvent.setup();
     await u.type(screen.getByTestId("composer-input"), "simulate an agent identity mismatch{Enter}");

@@ -1,4 +1,4 @@
-// The airline is AirGuard Airlines (owner, 2026-11-28; it was Meridian Air). The repo is airguard-LAB; the /meridian-air/ route, schema ids, the PingOne app names
+// The airline is AirGuard Airlines (owner, 2026-11-28; it was Meridian Air). The repo is pingair-airline-LAB (2026-12-07; it was airguard-LAB); schema ids, the PingOne app names
 // ("Meridian Air LAB Sign-in" / "... Agent") and the SIEM marker prefix keep "meridian-air" on purpose (the list is in scripts/repo.test.mjs).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
