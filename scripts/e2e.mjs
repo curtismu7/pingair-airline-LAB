@@ -121,16 +121,21 @@ try {
       // Agent detail: the setup sidebar (the shared Rail) opens COLLAPSED, expands on a click, and the choice is remembered.
       await t('nav-agent').click(); await t('evidence-count').waitFor();
       check((await t('evidence-count').innerText()).startsWith('MA1 · 16 hops'), `${tag}: the evidence column names the run (${(await t('evidence-count').innerText()).slice(0, 40)})`);
-      check((await t('rail-toggle').getAttribute('aria-expanded')) === 'false', `${tag}: the setup sidebar is collapsed by default`);
+      check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'false', `${tag}: the setup sidebar is collapsed by default`);
       check((await t('uc-MA1').count()) === 1 && !(await t('uc-MA1').isVisible()), `${tag}: collapsed, its picker is not on screen`);
       check((await t('sidebar-toggle').count()) === 0, `${tag}: the old sidebar button is gone`);
-      await t('rail-toggle').click();
-      check((await t('rail-toggle').getAttribute('aria-expanded')) === 'true' && await t('uc-MA1').isVisible(), `${tag}: a click expands it and the scenes are listed`);
+      await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').click();
+      check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'true' && await t('uc-MA1').isVisible(), `${tag}: a click expands it and the scenes are listed`);
       check((await page.evaluate(() => localStorage.getItem('ma.setup'))) === '0', `${tag}: the choice is remembered (ma.setup = 0)`);
-      await page.reload(); await t('mode-select').waitFor(); await t('nav-agent').click(); await t('rail-toggle').waitFor();
-      check((await t('rail-toggle').getAttribute('aria-expanded')) === 'true', `${tag}: an explicit expand survives a reload`);
-      await t('rail-toggle').click();
-      check((await t('rail-toggle').getAttribute('aria-expanded')) === 'false' && (await page.evaluate(() => localStorage.getItem('ma.setup'))) === '1', `${tag}: and collapsing is remembered too`);
+      await page.reload(); await t('mode-select').waitFor(); await t('nav-agent').click(); await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').waitFor();
+      check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'true', `${tag}: an explicit expand survives a reload`);
+      await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').click();
+      check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'false' && (await page.evaluate(() => localStorage.getItem('ma.setup'))) === '1', `${tag}: and collapsing is remembered too`);
+      const cpToggle = page.locator('.rail-wrap--right [data-testid="rail-toggle"]');
+      await cpToggle.click();
+      check((await cpToggle.getAttribute('aria-expanded')) === 'false' && !(await t('cp-rail').isVisible()), `${tag}: the control-plane column collapses`);
+      await cpToggle.click();
+      check(await t('cp-rail').isVisible(), `${tag}: and opens again`);
       check((await overflow()) <= 0, `${tag}: Agent detail does not scroll sideways (${await overflow()} px)`);
 
       // The evidence column: Sequence (no tile strip, no progress bar; the boxes on the diagram open the actor card) and Movie reel (frame -> step detail).
