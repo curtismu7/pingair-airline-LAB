@@ -105,8 +105,8 @@ export function createApp({
     if (!Object.keys(bodyOf(req)).every((k) => allowed.includes(k))) { res.status(400).json({ error: 'unknown_field', detail: 'the body carries a field this endpoint does not take' }); return false; }
     return true;
   };
-  const guardCtx = (req) => ({ env, bind, headers: req.headers });
-  // Mock sign-in only: the shelf's own proxy headers are not a refusal (see trustedProxyHeaders). Live keeps the strict context above.
+  // The shared lab-proxy's own header pair is not a refusal, for Real as for Mock (see trustedProxyHeaders). Any other proxy header still refuses.
+  const guardCtx = (req) => ({ env, bind, headers: trustedProxyHeaders(req.headers, proxyOrigin()) });
   // Rule 19: Real can be chosen when the guards hold AND the PingOne settings are complete; otherwise the fixed how-to (names only) is the reason.
   // Which Real this lab has: 'full' (sign-in, agent token, token exchange, Agent Gateway), 'idp-only' (the OLD two calls with the worker client, only
   // while none of the full-Real settings is set) or null. Once any MA_* full-Real setting is there, the old path is ignored entirely.
