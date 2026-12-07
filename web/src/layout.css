@@ -76,16 +76,17 @@
 @media (min-width: 900px) {
   /* the shared Rail wrap (sidebar + its edge toggle) | setup handle | work | control-plane rail. `auto`: the wrap sizes its own column, so collapsed it is
      just the toggle strip and the work area takes the space (rail.css has the recipe). */
-  .agno:has(.rail-wrap):has(.cprail) { grid-template-columns: auto 6px minmax(0, 1fr) 6px var(--cp-w, 250px); }
+  .agno:has(.rail-wrap):has(.cprail) { grid-template-columns: auto 6px minmax(0, 1fr) 6px auto; }
   .agno:has(.rail-wrap):not(:has(.cprail)) { grid-template-columns: auto 6px minmax(0, 1fr); }
   .col-handle { width: 6px; min-height: 4rem; border-radius: 3px; background: var(--border); cursor: col-resize; touch-action: none; }
   .col-handle:hover { background: var(--muted); }
   .setup { position: sticky; top: 8px; max-height: max(420px, calc(100vh - 196px)); overflow-y: auto; }
   .rail .setup { width: var(--setup-w, 270px); }   /* the width the drag handle sets */
+  .rail .cprail { width: var(--cp-w, 250px); height: 100%; }
   .agno > .rail-wrap { align-self: stretch; }        /* so the sticky setup panel has the whole row to travel in */
 }
 /* the setup handle belongs to an open sidebar only (collapsed, its cell stays but it is invisible) */
-.rail-wrap--collapsed + .col-handle { visibility: hidden; pointer-events: none; }
+.rail-wrap--collapsed + .col-handle, .col-handle:has(+ .rail-wrap--right.rail-wrap--collapsed) { visibility: hidden; pointer-events: none; }
 @media (max-width: 900px) { .agno > .rail-wrap:not(.rail-wrap--collapsed) { width: 100%; } }
 
 /* ===== the Agentic Trust Control Plane rail (the approved mock's right column) ===== */
@@ -100,7 +101,11 @@
 .cprail__layer::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--accent-inactive); }
 .cprail__layer[data-hot]::before { background: var(--accent); }
 .cprail__talk { margin: 0; font-size: 12.5px; color: var(--text-body); }
-@media (max-width: 1279px) { .agno:has(.cprail) .cprail { grid-column: 1 / -1; } } /* narrow: the rail flows under, still readable */
+@media (max-width: 1279px) { /* narrow: the rail flows under, still readable */
+  .agno > .rail-wrap--right:not(.rail-wrap--collapsed) { grid-column: 1 / -1; width: 100%; }
+  .rail-wrap--right > .rail { flex: 1; }
+  .rail-wrap--right .rail .cprail { width: auto; }
+}
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .app[data-presenter] .agno { grid-template-columns: minmax(0, 1fr); }
 

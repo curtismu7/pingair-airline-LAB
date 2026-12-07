@@ -530,7 +530,11 @@ export default function App() {
                 )}
               </div>
               {!presenter && <div className="col-handle" role="separator" aria-orientation="vertical" aria-label="Resize control-plane rail" data-side="cp" onPointerDown={onAgnoHandleDown} />}
-              {!presenter && <ControlPlaneRail uc={uc} real={mode === "live"} />}
+              {!presenter && (
+                <Rail storageKey="ma.cp" label="Control plane panel" side="right">
+                  <ControlPlaneRail uc={uc} real={mode === "live"} />
+                </Rail>
+              )}
             </div>
           )}
           {current === "runs" && <RunHistory refresh={runCount} />}

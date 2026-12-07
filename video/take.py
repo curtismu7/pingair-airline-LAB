@@ -153,7 +153,7 @@ def main():
         if MASK_SCRIPT: ctx.add_init_script(MASK_SCRIPT)   # first, so nothing real is ever drawn
         ctx.add_init_script("window.__cmScale = " + json.dumps(SCALE) + ";")
         if HEADLESS_REAL:   # the side panel beside the run is catalog text about the product (routing, rewrites, injection): a Real take shows only what the run shows
-            ctx.add_init_script("document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.cprail,[data-catalog],.agno [data-side=cp]{display:none !important} .agno:has(.cprail){grid-template-columns:auto 6px minmax(0,1fr) !important}'; document.documentElement.appendChild(st); });")
+            ctx.add_init_script("document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.cprail,.agno .rail-wrap--right,[data-catalog],.agno [data-side=cp]{display:none !important} .agno:has(.cprail){grid-template-columns:auto 6px minmax(0,1fr) !important}'; document.documentElement.appendChild(st); });")
             # the step detail's "RFC info" column is general teaching text ("Each verdict has a decision id ..."), not what this run showed: start it closed
             ctx.add_init_script("try { localStorage.setItem('cal.ev.rfcInfo', '0'); } catch (e) {}")
         ctx.add_init_script("window.__rail = " + json.dumps(RAIL) + ";")
@@ -218,8 +218,8 @@ def main():
         page.wait_for_timeout(600)
         # The setup sidebar opens collapsed (owner, 2026-11-25), so chat and evidence have the room. A fresh recording browser has no saved choice;
         # if one ever left it open, collapse it before anything is recorded.
-        if page.locator('[data-testid="rail-toggle"][aria-expanded="true"]').count():
-            page.click('[data-testid="rail-toggle"]')
+        if page.locator('.rail-wrap--left [data-testid="rail-toggle"][aria-expanded="true"]').count():
+            page.click('.rail-wrap--left [data-testid="rail-toggle"]')
             page.wait_for_timeout(400)
             log("setup sidebar collapsed")
         # The evidence column shows the MOVIE REEL, never the sequence diagram (owner, 2026-11-25: the video uses the reel). It opens on Sequence, so switch it
