@@ -78,10 +78,12 @@ test('brand: health, story, captions, use cases, prompts and every rendered run 
 test('brand: viewer-facing text and generated files have no retired airline name or host', () => {
   const files = ['web/index.html', 'web/src/App.jsx', 'server/src/data.js', 'data/usecases.json', 'data/replies.json', 'data/handoff.json', 'content-pack.json', 'docs/talk-track.md', 'docs/shelf-entry.json', 'docs/use-case-routing.md', 'video/captions.md', 'video/SCRIPT.md', 'README.md', 'CLAUDE.md', 'package.json', 'web/package.json'];
   const protectedRecords = (name) => name === 'video/SCRIPT.md' || (name.startsWith('video/') && name !== 'video/captions.md') || name.startsWith('releases/');
-  for (const f of files.filter((name) => !protectedRecords(name))) {
+  const scanned = files.filter((name) => !protectedRecords(name));
+  for (const required of ['README.md', 'CLAUDE.md', 'video/captions.md']) assert.ok(scanned.includes(required), `${required} reaches the retired-name scan`);
+  for (const f of scanned) {
     const text = historicalNames(readFileSync(join(root, f), 'utf8'));
     assert.deepEqual(retired(text), [], f);
-    if (['README.md', 'CLAUDE.md', 'video/captions.md'].includes(f)) assert.deepEqual(findRetiredNames(`${text}\nAirGuard Airlines`), ['AirGuard Airlines'], `${f} scan catches a reintroduced display brand`);
+    assert.deepEqual(retired(`${text}\nAirGuard Airlines`), ['AirGuard Airlines'], `${f} scan catches a reintroduced display brand`);
   }
   const pageTitle = readFileSync(join(root, 'web/index.html'), 'utf8').match(/<title>(.*)<\/title>/)?.[1];
   const vite = readFileSync(join(root, 'web/vite.config.js'), 'utf8');
