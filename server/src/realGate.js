@@ -9,7 +9,6 @@ import { isFlow, chainOf } from './flow.js';
 import { toolFor } from './cast.js';
 import { cibaConfigured } from './ciba.js';
 import { registryConfigured } from './registry.js';
-import { AIRLINE } from './brand/airlineBrand.js';
 import { a2aConfigured } from './a2a.js';
 import { siemConfigured } from './siem.js';
 import { llmConfig } from './llm.js';

@@ -1,5 +1,5 @@
 // Small, hand-written API answers for the web tests. The shapes match what server/src/app.js sends (the server tests pin those shapes).
-import { AIRLINE } from "../../server/src/brand/airlineBrand.js";
+import { AIRLINE } from "./brand/airlineBrand.js";
 const uc = (over) => ({
   id: "MA1", track: "foundations", title: "The passenger books — MCP through one front door", buyerStory: "The passenger chat agent needs booking, baggage and loyalty tools through ONE address — the Privilege gateway.",
   pingOneSolution: "The gateway fronts aggregate MCP servers with OAuth 2.1 + PKCE via PingOne; the tool list is filtered to what this caller may use.",

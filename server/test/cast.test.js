@@ -74,7 +74,8 @@ test('customer.config.json can set only the brand and a one-label host; a bad va
       fs.writeFileSync(f, JSON.stringify({ cast: bad }));
       const d = loadCast(f, 'retail'); assert.equal(d.castBrand, VERTICALS.retail.castBrand); assert.equal(d.castHost, VERTICALS.retail.castHost);
     }
-    fs.writeFileSync(f, 'not json'); assert.equal(loadCast('/nonexistent/c.json').castBrand, VERTICALS.airlines.castBrand);
+    fs.writeFileSync(f, 'not json'); assert.equal(loadCast(f).castBrand, VERTICALS.airlines.castBrand);
+    fs.writeFileSync(f, JSON.stringify({ cast: { brand: 42 } })); assert.equal(loadCast(f, '__proto__').castBrand, VERTICALS.airlines.castBrand, 'an unknown vertical falls back to the default');
     const { MANIFEST } = await import('../src/manifest.js');
     const { runUseCase } = await import('../src/flow.js');
     fs.writeFileSync(f, JSON.stringify({ cast: { brand: 'Acme Test', host: 'acme' } }));

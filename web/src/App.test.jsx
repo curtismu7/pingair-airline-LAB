@@ -5,7 +5,7 @@ import App, { MODE_LINES, BASE_NAV } from "./App";
 import { forgetWorkspace } from "./workspace";
 import { setJsonView } from "./components/JsonPane";
 import { catalog, mockApi, RAW, runBody } from "./testFixtures";
-import { AIRLINE } from "../../server/src/brand/airlineBrand.js";
+import { AIRLINE } from "./brand/airlineBrand.js";
 const hop = (n, kind) => ({ n, kind, label: `Hop ${n} ${kind}`, from: "browser", to: "idp", mock: true, verdict: "ok", traceparent: `00-${"a".repeat(32)}-${String(n).padStart(16, "0")}-01`, request: { method: "POST", url: "https://idp.mock.example/as" }, response: { status: 200, body: { ok: true } } });
 
 let api;
