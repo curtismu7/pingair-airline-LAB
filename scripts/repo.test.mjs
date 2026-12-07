@@ -256,7 +256,7 @@ const KEEPS_OLD_NAME = {
   'data/handoff.json': 'schema id', 'data/prompts.json': 'schema id', 'data/replies.json': 'schema id', 'data/usecases.json': 'schema id',
   'server/src/mockjwt.js': 'the mock signing-key seed', 'server/src/mcpClient.js': 'the MCP clientInfo name',
   'video/take.py': 'default .env path, changes with the folder rename (a later step)',
-  'docs/HANDOFF-2026-11-21.md': 'historical', 'docs/specs/2026-11-24-story-mode.md': 'a dated spec', 'CHANGELOG.md': 'history and the rename entry',
+  'docs/HANDOFF-2026-11-21.md': 'historical', 'docs/specs/2026-11-24-story-mode.md': 'a dated spec', 'docs/specs/2026-12-07-brand-review-followup.md': 'a dated spec recording the historical rename', 'CHANGELOG.md': 'history and the rename entry',
   'server/test/brand.test.js': 'pins the retired names',
   'server/src/brand/airlineBrand.js': 'the byte-pinned shared brand detector keeps the retired Meridian name',
   'web/src/brand/airlineBrand.js': 'the same canonical bytes, copied for the web build stage',
