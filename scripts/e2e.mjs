@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Real-browser run of the AirGuard Airlines web UI against the real server, which serves the UI itself (server/src/index.js).
+// Real-browser run of the PingAir Airlines web UI against the real server, which serves the UI itself (server/src/index.js).
 //
 //   npm run build          (once; the server serves web/dist)
 //   npm run e2e            starts three lab instances on E2E_PORT, +1, +2 (default 7860, any port in 7800-7997), drives them in Chromium, stops them
 //   E2E_SHOTS=/some/dir    where screenshots go (default .data/e2e-screenshots, git-ignored)
 //
-// Rewritten for AirGuard Airlines (2026-11-27): the script this replaced was inherited from the customer lab (its use-case ids, its Run/Result controls, its
+// Rewritten for PingAir Airlines (2026-11-27): the script this replaced was inherited from the customer lab (its use-case ids, its Run/Result controls, its
 // pages) and had never passed here. This one drives the chat-first UI as it is: the Chat page, the Agent detail page with the collapsed-by-default setup
 // sidebar (the shared Rail) and the evidence column (Sequence and Movie reel), run history, the diagram, the talk track, the hosted build, and full Real
 // against the fakes (sign-in through the modal, a Real run, a gateway DENY, back to Mock).

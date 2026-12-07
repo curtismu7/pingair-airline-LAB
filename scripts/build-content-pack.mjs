@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_CAST } from '../server/src/cast.js';
+import { AIRLINE } from '../server/src/brand/airlineBrand.js';
 import { buildStory } from '../server/src/story.js';
 import { MANIFEST, TRACKS } from '../server/src/manifest.js';
 
@@ -28,12 +29,13 @@ export function buildPack() {
   const sid = (n) => `S${String(n).padStart(2, '0')}`;
   const tracks = Object.keys(TRACKS);
   const why = story.talkTrack.find((t) => t.id === 'why-airguard').say;
+  const title = `${AIRLINE.name} LAB`;
   return {
     schema: 'demo-content-pack/1',
     id: 'pingair-airline-lab',
-    title: 'AirGuard Airlines LAB',
+    title,
     version,
-    demo: { id: 'pingair-airline-lab', name: 'AirGuard Airlines LAB', catalog: 'D24', baseUrl: 'http://localhost:5600', doctor: '/api/health', tags: ['airguard', 'token-exchange', 'act-claim', 'authorize', 'gateway', 'step-up', 'hitl', 'ciba', 'attacks', 'simulated'] },
+    demo: { id: 'pingair-airline-lab', name: title, catalog: 'D24', baseUrl: 'http://localhost:5600', doctor: '/api/health', tags: [AIRLINE.host, 'token-exchange', 'act-claim', 'authorize', 'gateway', 'step-up', 'hitl', 'ciba', 'attacks', 'simulated'] },
     glossary: [
       { id: 'airguard', term: 'Passenger-facing agent', definition: `An AI agent that acts for a passenger: it books a seat, rebooks a stranded traveller, issues a refund. ${NOTE}`, aliases: ['passenger agent'] },
       { id: 'delegation', term: 'Delegation with an act claim', definition: `RFC 8693 token exchange mints a delegated token whose sub is the customer and whose act claim names the agent. Delegation, not impersonation. ${NOTE}`, aliases: ['act claim', 'on behalf of'] },

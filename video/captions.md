@@ -1,5 +1,5 @@
 <!--
-  All the WORDING for the mock-first AirGuard Airlines recording. Edit the text under each heading — nothing else needs to change.
+  All the WORDING for the mock-first PingAir Airlines recording. Edit the text under each heading — nothing else needs to change.
   take.py reads this file and fills in the live values (a hop count, a verdict) around whatever you write here; it never
   touches this file itself. SCRIPT.md is the source for every claim below. The heading names are the loader's contract
   ("# Opening Slide" / "# Closing Slide" / "# Slide: <key>" / "# Step: <key>" with "## Title"/"## Text"/"## Lead"/"## Verdict"/
@@ -9,7 +9,7 @@
 # Opening Slide
 
 ## Header
-AirGuard Airlines: agents on a trust plane
+PingAir Airlines: agents on a trust plane
 
 ## Title
 Agents act on their own. Who watches them?
@@ -33,7 +33,7 @@ A sample: every hop comes from the demo's mock engine.
 # Slide: opening-short
 
 ## Header
-AirGuard Airlines: agents on a trust plane
+PingAir Airlines: agents on a trust plane
 
 ## Title
 Agents act on their own. Who watches them?
@@ -657,7 +657,7 @@ This cut is simulated; the live cut runs the same chain on a real tenant.
 # Slide: opening-real
 
 ## Header
-AirGuard Airlines: agents on a trust plane
+PingAir Airlines: agents on a trust plane
 
 ## Title
 Agents act on their own. Who watches them?
@@ -681,7 +681,7 @@ A real run: sign-in, tokens and the gateway's answers come from a live tenant.
 # Slide: opening-short-real
 
 ## Header
-AirGuard Airlines: agents on a trust plane
+PingAir Airlines: agents on a trust plane
 
 ## Title
 Agents act on their own. Who watches them?

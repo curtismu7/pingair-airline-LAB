@@ -5,6 +5,7 @@ import App, { MODE_LINES, BASE_NAV } from "./App";
 import { forgetWorkspace } from "./workspace";
 import { setJsonView } from "./components/JsonPane";
 import { catalog, mockApi, RAW, runBody } from "./testFixtures";
+import { AIRLINE } from "../../server/src/brand/airlineBrand.js";
 const hop = (n, kind) => ({ n, kind, label: `Hop ${n} ${kind}`, from: "browser", to: "idp", mock: true, verdict: "ok", traceparent: `00-${"a".repeat(32)}-${String(n).padStart(16, "0")}-01`, request: { method: "POST", url: "https://idp.mock.example/as" }, response: { status: 200, body: { ok: true } } });
 
 let api;
@@ -97,7 +98,7 @@ describe("header, Real-or-mock modal and side nav", () => {
 
   test("header: app name, Mock | Live toggle, mode chip, workspace id, theme picker, Reset, Presenter", async () => {
     await boot();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("AirGuard Airlines — Privilege in One Demo");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(`${AIRLINE.name} — Privilege in One Demo`);
     expect(screen.getByTestId("mode-select").value).toBe("mock");
     expect(screen.getByTestId("mode").textContent).toMatch(/Mode: mock/);
     expect(screen.getByTestId("workspace").textContent).toMatch(/^Workspace: w-[0-9a-f]{16}$/);

@@ -5,6 +5,7 @@ import { VERTICALS, PERSONAS, loadCast, toolFor, unfilled } from '../src/cast.js
 import { runUseCase } from '../src/flow.js';
 import { REPLIES, proposalFor, replyFor, templateFor, valuesFor } from '../src/replies.js';
 import { SITUATIONS } from '../src/situations.js';
+import { AIRLINE, flightNumber } from '../src/brand/airlineBrand.js';
 
 const run = (id, vertical = 'airlines', persona = 'standard') => runUseCase(findUseCase(id), { cast: loadCast(null, vertical), vertical, persona, seed: 't' });
 const kindBody = (r, kind) => r.hops.find((h) => h.kind === kind && h.verdict !== 'skip')?.response?.body;
@@ -20,16 +21,23 @@ test('every tool used by any vertical has a reply template, and every {{name}} i
       const t = templateFor(v, tool);
       assert.equal(typeof t, 'string', `${v} ${tool}: no reply template`);
       for (const persona of PERSONAS) {
-        const values = valuesFor({ cast, vertical: v, persona, tool, amount: 600, args: {} });
+        const loaded = loadCast(null, v);
+        const values = valuesFor({ cast: loaded, vertical: v, persona, tool, amount: 600, args: {} });
         assert.deepEqual(unfilled(t, values), [], `${v} ${tool} ${persona}`);
-        const said = replyFor({ cast, vertical: v, persona, tool, amount: 600 });
+        const said = replyFor({ cast: loaded, vertical: v, persona, tool, amount: 600 });
         assert.doesNotMatch(said, /mock result|\{\{|undefined|null/, `${v} ${tool} ${persona}: ${said}`);
         assert.ok(!said.includes(tool), `${v} ${tool}: the reply does not name the tool`);
       }
     }
-    for (const t of Object.values(REPLIES.proposals[v] || {})) assert.deepEqual(unfilled(t, valuesFor({ cast, vertical: v, persona: 'standard' })), [], `${v} proposal`);
+    for (const t of Object.values(REPLIES.proposals[v] || {})) assert.deepEqual(unfilled(t, valuesFor({ cast: loadCast(null, v), vertical: v, persona: 'standard' })), [], `${v} proposal`);
   }
   for (const t of [REPLIES.fallback, REPLIES.proposalFallback]) assert.deepEqual(unfilled(t, valuesFor({ cast: VERTICALS.airlines, vertical: 'airlines', persona: 'standard' })), []);
+});
+
+test('the shared airline seat-booking reply stays filled in another vertical', () => {
+  const said = replyFor({ cast: loadCast(null, 'banking'), vertical: 'banking', persona: 'standard', tool: 'booking__book-seat', amount: 250 });
+  assert.ok(said.includes(`Seat 12A on ${flightNumber(114)} is confirmed`), said);
+  assert.doesNotMatch(said, /\{\{/);
 });
 
 test('an unknown tool gets the generic sentence, never "mock result of <tool>"', () => {
@@ -42,9 +50,9 @@ test('an unknown tool gets the generic sentence, never "mock result of <tool>"',
 
 test('the engine replies read like a real agent, with lab-invented amounts, deterministic per vertical and persona', () => {
   // Reply selection: the manifest's primaryTool maps to a reply template; MA1 (booking__book-seat) has no direct template in banking, so it takes the closest.
-  assert.match(replyOf(run('MA6')), /Refund of \$4,120 issued to the SkyMiles account/);
+  assert.ok(replyOf(run('MA6')).includes(`Refund of $4,120 issued to the ${AIRLINE.loyaltyProgram} account`));
   assert.match(replyOf(run('MA10')), /Refund|Pipeline|booking/);
-  assert.match(replyOf(run('MA1')), /Seat 12A on AGA 114 is confirmed/);
+  assert.ok(replyOf(run('MA1')).includes(`Seat 12A on ${SITUATIONS.MA1.args.flight} is confirmed`));
   assert.equal(replyOf(run('MA1')), replyOf(run('MA1')), 'repeats exactly');
 });
 

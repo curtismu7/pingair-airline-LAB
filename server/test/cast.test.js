@@ -63,7 +63,7 @@ test('personas: standard is the pack\'s first customer, premium the second and i
   assert.equal(personaOf(DEFAULT_CAST, 'admin').key, 'standard');
 });
 
-test('customer.config.json can set only the brand and a one-label host; a bad value is ignored', () => {
+test('customer.config.json can set only the brand and a one-label host; a bad value is ignored', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cal-cast-'));
   const f = path.join(dir, 'c.json');
   try {
@@ -74,9 +74,17 @@ test('customer.config.json can set only the brand and a one-label host; a bad va
       fs.writeFileSync(f, JSON.stringify({ cast: bad }));
       const d = loadCast(f, 'retail'); assert.equal(d.castBrand, VERTICALS.retail.castBrand); assert.equal(d.castHost, VERTICALS.retail.castHost);
     }
-    fs.writeFileSync(f, 'not json'); assert.equal(loadCast(f).castBrand, VERTICALS.airlines.castBrand);
+    fs.writeFileSync(f, 'not json'); assert.equal(loadCast('/nonexistent/c.json').castBrand, VERTICALS.airlines.castBrand);
+    const { MANIFEST } = await import('../src/manifest.js');
+    const { runUseCase } = await import('../src/flow.js');
+    fs.writeFileSync(f, JSON.stringify({ cast: { brand: 'Acme Test', host: 'acme' } }));
+    const airline = loadCast(f, 'airlines');
+    const uc = MANIFEST.usecases.find((u) => u.id === 'MA1');
+    const run = runUseCase(uc, { cast: airline, vertical: 'airlines', seed: 'test' });
+    assert.ok(run.hops.every((h) => !String(h.request?.url || '').includes('pingair.example')), JSON.stringify(run.hops.map((h) => h.request?.url)));
+    assert.ok(run.hops.some((h) => String(h.request?.url || '').includes('gateway.acme.example')));
     assert.equal(loadCast('/nonexistent/c.json', 'healthcare').castBrand, 'Contoso Health');
-    assert.equal(loadCast(f, '__proto__').castBrand, VERTICALS.airlines.castBrand, 'an unknown vertical falls back to the default');
+    assert.equal(loadCast('/nonexistent/c.json', '__proto__').castBrand, VERTICALS.airlines.castBrand, 'an unknown vertical falls back to the default');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

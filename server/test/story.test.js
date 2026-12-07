@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { CAPTIONS_PATH, captionsResponse, loadCaptions, resetCaptionsCache } from '../src/story-captions.js';
+import { AIRLINE } from '../src/brand/airlineBrand.js';
 import { parity } from '../src/story/captions.js';
 import { checkPin } from '../../scripts/story-checkPin.mjs';
 import { STEPS, STORY_ONLY, VIDEO_ONLY, scriptKeys } from '../../web/src/storyScript.js';
@@ -47,7 +48,7 @@ test('story: the bubbles come in the same order as in take.py, and the scene ord
 test('story (rule 29): the first page the viewer sees names the demo', () => {
   const captions = loadCaptions();
   assert.ok(captions.opening.header && captions.opening.header.length > 3, 'the Opening Slide has a header');
-  assert.equal(captions.opening.header, 'AirGuard Airlines: agents on a trust plane');
+  assert.equal(captions.opening.header, `${AIRLINE.name}: agents on a trust plane`);
   const first = STEPS[0];
   assert.equal(first.type, 'slide');
   assert.equal(first.key, 'opening');

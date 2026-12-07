@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -114,27 +115,45 @@ test('the real entry point wires health: runtime is live when the opt-in holds a
   fs.writeFileSync(file, `${Object.entries(settingsFor()).map(([k, v]) => `${k}=${v}`).join('\n')}\n`, { mode: 0o600 });
   const fake = await startFakePingOne();
   const entry = fileURLToPath(new URL('../src/index.js', import.meta.url));
-  const runtimeOf = async (port, extra) => {
-    const env = { ...process.env, PORT: String(port), MA_ENV_FILE: file, MA_LIVE_TEST_BASE: fake.base, ...extra };
+  const runtimeOf = async (extra) => {
+    // The child binds an OS-assigned loopback port: no probe-and-release gap and no guessing which
+    // process a fixed port belongs to. Only its own startup announcement may supply the health URL.
+    const env = { ...process.env, PORT: '0', NODE_ENV: 'test', MA_ENV_FILE: file, MA_LIVE_TEST_BASE: fake.base, ...extra };
     for (const k of ['MA_BIND', 'MA_LAB_MODE', 'ALLOW_MOCK_SIGNIN', 'IDP', 'MA_ALLOW_LIVE']) if (!(k in extra)) delete env[k];
-    const child = spawn(process.execPath, [entry], { env, stdio: 'ignore' });
+    const child = spawn(process.execPath, [entry], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '';
+    let announced;
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      output += chunk;
+      const match = chunk.match(/\[pingair-airline-lab\] lab at (http:\/\/127\.0\.0\.1:\d+\/)/);
+      if (match) announced = match[1];
+    });
+    child.stderr.on('data', (chunk) => { output += chunk; });
+    const exited = once(child, 'exit');
     try {
-      for (let i = 0; i < 200; i++) {
-        try { return (await (await fetch(`http://127.0.0.1:${port}/api/health`)).json()).runtime; } catch { await new Promise((r) => setTimeout(r, 100)); }
+      const startedAt = Date.now();
+      while (!announced) {
+        if (child.exitCode !== null) throw new Error(`the lab exited before listening (${child.exitCode})\n${output}`);
+        if (Date.now() - startedAt > 20_000) throw new Error(`the lab did not start\n${output}`);
+        await Promise.race([exited, new Promise((r) => setTimeout(r, 25))]);
       }
-      throw new Error('the lab did not start');
-    } finally { child.kill(); }
+      const response = await fetch(`${announced}api/health`);
+      assert.equal(response.status, 200);
+      return (await response.json()).runtime;
+    } finally { child.kill(); await exited; }
   };
   try {
-    assert.equal(await runtimeOf(7891, { IDP: 'pingone', MA_ALLOW_LIVE: '1' }), 'live');
-    assert.equal(await runtimeOf(7892, {}), 'live', 'option a: complete settings are enough, no opt-in');
-    assert.equal(await runtimeOf(7893, { MA_ALLOW_LIVE: '0' }), 'offline', 'MA_ALLOW_LIVE=0 is the OFF switch');
+    assert.equal(await runtimeOf({ IDP: 'pingone', MA_ALLOW_LIVE: '1' }), 'live');
+    assert.equal(await runtimeOf({}), 'live', 'option a: complete settings are enough, no opt-in');
+    assert.equal(await runtimeOf({ MA_ALLOW_LIVE: '0' }), 'offline', 'MA_ALLOW_LIVE=0 is the OFF switch');
     const empty = path.join(dir, 'empty.env'); fs.writeFileSync(empty, '', { mode: 0o600 });
-    assert.equal(await runtimeOf(7895, { MA_ENV_FILE: empty }), 'offline', 'no settings: Mock only');
+    assert.equal(await runtimeOf({ MA_ENV_FILE: empty }), 'offline', 'no settings: Mock only');
     // The dormant hosted build ignores the .env: a file that would open in live (which hosted refuses to start with) still starts, mock and offline.
     const hostedFile = path.join(dir, 'hosted.env');
     fs.writeFileSync(hostedFile, `MA_LAB_MODE=live\n${fs.readFileSync(file, 'utf8')}`, { mode: 0o600 });
-    assert.equal(await runtimeOf(7894, { IDP: 'pingone', MA_ALLOW_LIVE: '1', MA_DEPLOY_MODE: 'hosted', MA_ENV_FILE: hostedFile }), 'offline', 'hosted ignores the .env and its live settings');
+    assert.equal(await runtimeOf({ IDP: 'pingone', MA_ALLOW_LIVE: '1', MA_DEPLOY_MODE: 'hosted', MA_ENV_FILE: hostedFile }), 'offline', 'hosted ignores the .env and its live settings');
   } finally { await fake.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

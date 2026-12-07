@@ -2,7 +2,7 @@
     "demos": [
         {
             "id": "pingair-airline-lab",
-            "name": "AirGuard Airlines LAB",
+            "name": "PingAir Airlines LAB",
             "kind": "Demo",
             "description": "The Airline That Runs on Agents: 11 chat-first scenes (MA1-MA11) \u2014 MCP booking, LLM routing with virtual keys, cost control, A2A from AgentCore, agent badges, CIBA+PingID refund, AI Guard vs prompt injection, fine-grained authorization, governance, credential broker, Elasticsearch audit evidence. Mock runs offline.",
             "url": "http://localhost:7832",

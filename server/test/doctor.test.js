@@ -15,6 +15,13 @@ test('every doctor check passes on a clean default environment', async () => {
   assert.match(c.find((x) => x.id === 'engine').detail, /10 computed ones equals.*the other 1 are guided pages.*not checked/, 'the doctor line cannot be read as 11 verified');
 });
 
+test('child-owned PORT=0 passes doctor checks only for the test process environment', async () => {
+  assert.equal((await runChecks({ env: { HOME: '/nonexistent', PORT: '0', NODE_ENV: 'test' } })).find((c) => c.id === 'port-range').level, 'pass');
+  for (const env of [{ PORT: '0' }, { PORT: '0', NODE_ENV: 'production' }, { PORT: '0', NODE_ENV: '' }]) {
+    assert.equal((await runChecks({ env })).find((c) => c.id === 'port-range').level, 'fail', JSON.stringify(env));
+  }
+});
+
 test('a port outside 7800-7999 fails, and a wildcard bind needs the opt-in', async () => {
   for (const p of ['5010', '5599', '5700', '7300']) assert.equal((await runChecks({ env: { PORT: p } })).find((c) => c.id === 'port-range').level, 'fail', p);
   assert.equal((await runChecks({ env: { PORT: '7842' } })).find((c) => c.id === 'port-range').level, 'pass');

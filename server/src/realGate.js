@@ -9,6 +9,7 @@ import { isFlow, chainOf } from './flow.js';
 import { toolFor } from './cast.js';
 import { cibaConfigured } from './ciba.js';
 import { registryConfigured } from './registry.js';
+import { AIRLINE } from './brand/airlineBrand.js';
 import { a2aConfigured } from './a2a.js';
 import { siemConfigured } from './siem.js';
 import { llmConfig } from './llm.js';
@@ -60,7 +61,7 @@ export function realGate(uc, cast, { cibaOk = cibaConfigured(), registryOk = reg
     if (uc.id === 'MA4') return a2aOk ? { real: true, tool: 'request_rebooking' } : { real: false, reason: "the A2A hop needs the partner agent endpoint (fill MA_A2A_URL in the lab's .env)" };
     return { real: false, reason: 'agent-to-agent (A2A) multi-hop runs on the agent-service, which is scaled to 0 on SE' };
   }
-  // The chain decides: the catalog's `needs` list names the products the scene's story touches (every AirGuard Airlines scene touches Privilege),
+  // The chain decides: the catalog's `needs` list names the products the scene's story touches (every PingAir Airlines scene touches Privilege),
   // not the hops the engine runs; only a real Privilege-lane hop (credential-swap, id-jag, ...) keeps a use case Mock.
   // MA10 is the one exception (owner, 2026-11-25): its catalog chain has a Privilege-lane hop (credential-swap) the lab cannot show. In Real it makes a model call with a Privilege virtual key
   // (real.js, 2026-12-03); without the LLM route it falls back to the delegated-token MCP path, whose run backs no MA10 claim.

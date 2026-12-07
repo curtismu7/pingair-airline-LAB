@@ -2,6 +2,7 @@
 // fixed per vertical and persona (a run repeats exactly). Pure: no clock, no random, no I/O beyond the import. Refusals are not here: their text
 // comes from the run's own refusal hop.
 import { fill } from './cast.js';
+import { AIRLINE, flightNumber } from './brand/airlineBrand.js';
 import REPLIES from '../../data/replies.json' with { type: 'json' };
 
 export { REPLIES };
@@ -12,6 +13,11 @@ export const money = (n) => `$${Number(n).toLocaleString('en-US', Number.isInteg
 export function valuesFor({ cast, vertical, persona, amount, args }) {
   const v = own(REPLIES.values, vertical) || {};
   const base = { ...cast, ...REPLIES.defaults, ...(v.common || {}), ...(own(v, persona) || {}) };
+  if (!base.castLoyalty && cast.castHost === AIRLINE.host) base.castLoyalty = AIRLINE.loyaltyProgram;
+  if (vertical === 'airlines') Object.assign(base, { flight: flightNumber(114), rebookingFlight: flightNumber(208) });
+  // A vertical maps the shared airline seat-booking tool to its own write tool (banking's create_transfer
+  // has a "seat booked" reply). Keep that shared reply filled in every vertical, after any tool arguments.
+  if (base.flight === undefined) base.flight = flightNumber(114);
   for (const [k, x] of Object.entries(args || {})) if (typeof x === 'string' || typeof x === 'number') base[k] = String(x);
   const n = typeof amount === 'number' ? amount : base.defaultAmount;
   base.amount = typeof n === 'number' ? money(n) : 'the amount';

@@ -11,6 +11,8 @@ test('ports: 7800-7999 only, the default is 7832, the reserved ports are refused
   for (const p of [7799, 8000, 8080, 5173, 3000, 3900, 4000, 4400, 4510, 4600, 4601, 18080, 19080, 19090, 0, -1]) assert.ok(portProblem(p), String(p));
   assert.ok(portProblem(5600.5)); assert.ok(portProblem(NaN));
   assert.equal(resolvePort({}), 7832); assert.equal(resolvePort({ PORT: '7842' }), 7842); assert.throws(() => resolvePort({ PORT: '7300' }), /outside 7800-7999/);
+  assert.equal(resolvePort({ PORT: '0', NODE_ENV: 'test' }), 0, 'an explicit test-only OS-assigned port');
+  for (const env of [{ PORT: '0' }, { PORT: '0', NODE_ENV: 'production' }]) assert.throws(() => resolvePort(env), /outside 7800-7999/);
 });
 
 test('loopback names are recognised; a lookalike is not', () => {
