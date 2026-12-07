@@ -4,16 +4,16 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: airguard-lab
-  labels: { app: airguard-lab }
+  name: pingair-airline-lab
+  labels: { app: pingair-airline-lab }
 spec:
   replicas: 1
   revisionHistoryLimit: 3
   selector:
-    matchLabels: { app: airguard-lab }
+    matchLabels: { app: pingair-airline-lab }
   template:
     metadata:
-      labels: { app: airguard-lab }
+      labels: { app: pingair-airline-lab }
     spec:
       automountServiceAccountToken: false
       securityContext:

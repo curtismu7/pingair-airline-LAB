@@ -107,7 +107,7 @@ export async function doorCall(fetchImpl, cfg, { approvalId = null, timeoutMs = 
     return { status: res.status, sid: res.headers.get('mcp-session-id'), body: scrub(parseBody(text.split(cfg.key).join('[the Privilege agent key]'), res.headers.get('content-type') || ''), cfg.key), truncated };
   };
   try {
-    const init = await send({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: 'airguard-lab', version: '1' } } });
+    const init = await send({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: 'pingair-airline-lab', version: '1' } } });
     if (init.status < 200 || init.status > 299) return scrub({ ...classifyDoor(init.status, init.body), status: init.status, step: 'initialize' }, cfg.key);
     if (init.sid) session = init.sid;
     await send({ jsonrpc: '2.0', method: 'notifications/initialized' });

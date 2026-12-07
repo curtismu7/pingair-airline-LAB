@@ -15,7 +15,7 @@ import { startFakeGateway } from './fakeGateway.js';
 
 const ENV = { ALLOW_MOCK_SIGNIN: '1', MA_ENV_FILE: new URL('./real.test.env', import.meta.url).pathname };
 const MA_IDS = MANIFEST.usecases.map((u) => u.id);
-const LINE = /^\d{4}-\d\d-\d\dT[\d:.]+Z airguard-lab decision step=[A-Za-z0-9._:@/-]+ actor=[A-Za-z0-9._:@/-]+ result=(passed|stopped|unclear) run=[A-Za-z0-9._:@/-]+$/;
+const LINE = /^\d{4}-\d\d-\d\dT[\d:.]+Z pingair-airline-lab decision step=[A-Za-z0-9._:@/-]+ actor=[A-Za-z0-9._:@/-]+ result=(passed|stopped|unclear) run=[A-Za-z0-9._:@/-]+$/;
 
 // A lab on an ephemeral loopback port, with a collector for the stdout lines. `real` and `workspaces` as the other tests inject them.
 async function withLab(fn, { real, env = ENV } = {}) {

@@ -127,7 +127,7 @@ export function createApp({
   // Rule 27: every run answers with what each of the six layers decided for it (`runObservability`, built once from the run's own hops) and writes one
   // stdout line per decision. `log` writes the lines (index.js passes stdout; tests pass a collector). A failure never stops the run: the field is { error, message }.
   const observe = async (run) => {
-    run.runObservability = await observeRun(run, { log, onError: (e) => console.error(`[airguard-lab] run-observability failed: ${String(e?.code || e?.name || 'Error').slice(0, 40)}: ${String(e?.message).replace(/[\r\n]+/g, ' ').slice(0, 200)}`) });
+    run.runObservability = await observeRun(run, { log, onError: (e) => console.error(`[pingair-airline-lab] run-observability failed: ${String(e?.code || e?.name || 'Error').slice(0, 40)}: ${String(e?.message).replace(/[\r\n]+/g, ' ').slice(0, 200)}`) });
     return run;
   };
 

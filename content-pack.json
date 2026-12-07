@@ -1,10 +1,10 @@
 {
   "schema": "demo-content-pack/1",
-  "id": "airguard-lab",
+  "id": "pingair-airline-lab",
   "title": "AirGuard Airlines LAB",
   "version": "0.1.0",
   "demo": {
-    "id": "airguard-lab",
+    "id": "pingair-airline-lab",
     "name": "AirGuard Airlines LAB",
     "catalog": "D24",
     "baseUrl": "http://localhost:5600",

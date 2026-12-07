@@ -14,10 +14,10 @@
 # MA_DEPLOY_MODE=local is this compose file; the dormant hosted build sets hosted in its own k8s manifest.
 # MA_BRAIN_URL (owner opt-in, off by default): the local llama.cpp model on the Mac, e.g. MA_BRAIN_URL=http://host.docker.internal:8090.
 # When set, the netguard allows that one host, and the lab calls it only after a visitor picks the llama.cpp brain (a test pins the empty default).
-name: airguard-lab
+name: pingair-airline-lab
 
 services:
-  airguard-lab:
+  pingair-airline-lab:
     build: .
     ports:
       - "127.0.0.1:${HOST_PORT:-7832}:7832"
@@ -64,7 +64,7 @@ services:
       MA_OBS_URL: ${MA_OBS_URL:-}
       MA_LAB_MODE: ${MA_LAB_MODE:-mock}
       MA_BRAIN_URL: ${MA_BRAIN_URL:-}
-      LAB_ALLOWED_HOSTS: ${LAB_ALLOWED_HOSTS:-meridian-air.local.ping-devops.com}
+      LAB_ALLOWED_HOSTS: ${LAB_ALLOWED_HOSTS:-pingair-airline.local.ping-devops.com}
       NODE_EXTRA_CA_CERTS: /certs/mkcert-rootCA.pem
     # MA4's Real leg (MA_A2A_URL) names the shared lab proxy as local.ping-devops.com, which inside this
     # container would be loopback. Point it at the Mac's published proxy (host-gateway = OrbStack's host).

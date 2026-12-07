@@ -1,7 +1,7 @@
 name: Image
 
 # The hosted build's image (rulebook section 6): the same Dockerfile as local Docker, built for linux/arm64 (the SE cluster's nodes are arm64) on a
-# GitHub-hosted arm64 runner. Pull requests build it without pushing; a push to main pushes ghcr.io/<owner>/airguard-lab:sha-<full commit>
+# GitHub-hosted arm64 runner. Pull requests build it without pushing; a push to main pushes ghcr.io/<owner>/pingair-airline-lab:sha-<full commit>
 # with the workflow's own GITHUB_TOKEN (packages: write, no other secret). The tag is immutable; deploy/k8s/deploy.sh refuses mutable ones.
 on:
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Image name (lower case)
         id: name
-        run: echo "repo=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/airguard-lab" >> "$GITHUB_OUTPUT"
+        run: echo "repo=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pingair-airline-lab" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: .

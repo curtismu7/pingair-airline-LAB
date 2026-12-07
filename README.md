@@ -4,13 +4,13 @@ The Airline That Runs on Agents. One day at AirGuard Airlines, told in 11 chat-f
 
 Tier: Demo
 
-Repo: https://github.com/curtismu7/airguard-LAB
+Repo: https://github.com/curtismu7/pingair-airline-LAB
 
 Catalog: D24
 
 ## Video
 
-[AirGuard Real short video (2026-12-05)](https://github.com/curtismu7/airguard-LAB/releases/tag/airguard-lab-video-2026-12-05): 2:14, recorded in Real mode. MA2 asks a model through the PingOne Privilege AI gateway; in MA3 the gateway refuses a capped key's third call with its reason.
+[AirGuard Real short video (2026-12-05)](https://github.com/curtismu7/pingair-airline-LAB/releases/tag/pingair-airline-lab-video-2026-12-05): 2:14, recorded in Real mode. MA2 asks a model through the PingOne Privilege AI gateway; in MA3 the gateway refuses a capped key's third call with its reason.
 
 ## The scenes
 
@@ -33,8 +33,8 @@ Catalog: D24
 Prerequisites: Node 26. Docker (OrbStack) only for the Docker form.
 
 ```
-git clone https://github.com/curtismu7/airguard-LAB.git
-cd airguard-LAB
+git clone https://github.com/curtismu7/pingair-airline-LAB.git
+cd pingair-airline-LAB
 npm ci
 npm run build
 npm run doctor
@@ -60,7 +60,7 @@ Open http://127.0.0.1:7834/ (health at `/api/health`). The port is published on 
 ## Ports, and what to do if the port is taken
 
 ```
-Ports: airguard-LAB listens on 7832 (set with PORT, default 7832).
+Ports: pingair-airline-LAB listens on 7832 (set with PORT, default 7832).
 Port range for this app: 7800-7999.
 
 If the port is taken:
@@ -91,8 +91,8 @@ Owner-run only, never run by an agent. In order:
 
 - The full-Real gateway path is UNVERIFIED on a real tenant; the owner re-runs `node scripts/owner/pingone-real-setup.mjs --apply` once and then exercises one scene in Real.
 - The `agentcore-pingone-demo` hand-off (MA9) points at a lab whose Docker standalone is the governance/agentcore lab; verify the shelf id when the repo is published.
-- The repo is `curtismu7/airguard-LAB` (renamed from `meridian-air-LAB`, owner decision 2026-11-28). Until the GitHub rename lands, the Help link and the clone URL point at a name that does not exist yet; GitHub redirects the old name afterwards.
-- **Before recreating the stack from this branch (the compose project is now `airguard-lab`, so the container is `airguard-lab-airguard-lab-1`):** (1) update the shared lab-proxy (`AI-DEMO-Standalone/shared/lab-proxy/nginx.conf`: the upstream container name, which it pins, and the `/meridian-air/` locations) so it points at the new container; (2) stop the old project first with `docker compose -p meridian-air-lab down`, because it still holds `127.0.0.1:7832` and `:7834` and compose will not replace a different project (the new start fails with "port is already allocated", and the old `meridian-air-lab_default` network is left behind); (3) then start the new project. The shelf entry id (`airguard-lab`, composeFile `airguard-LAB/docker-compose.yml`) and the shelf's id-to-proxy-path map (which must still return `/meridian-air/`) change together with the GitHub and folder rename; until then the header verification mark (`<VerifyMark id="airguard-lab">`) finds no matching shelf entry and does not show. The lab proxy route stays `/meridian-air/` (it is tied to the PingOne callback URL).
+- The repo is `curtismu7/pingair-airline-LAB` (owner, 2026-12-07; it was `airguard-LAB`, and before 2026-11-28 `meridian-air-LAB`). GitHub redirects both old names.
+- **Before recreating the stack after the 2026-12-07 rename (the compose project is now `pingair-airline-lab`, so the container is `pingair-airline-lab-pingair-airline-lab-1`):** (1) the shared lab-proxy (`AI-DEMO-Standalone/shared/lab-proxy/nginx.conf`) must point `/pingair-airline/` at the new container, with a 301 from the old `/meridian-air/` path; (2) stop the old project first with `docker compose -p airguard-lab down`, because it still holds `127.0.0.1:7832` and `:7834`; (3) then start the new project. The shelf entry id is `pingair-airline-lab` (composeFile `pingair-airline-LAB/docker-compose.yml`), which the header verification mark (`<VerifyMark id="pingair-airline-lab">`) looks up. The proxy path `/pingair-airline/` is only a spare PingOne redirect URI; Real signs in through `http://127.0.0.1:5603/callback`.
 
 ## Run observability (rule 27)
 
@@ -100,7 +100,7 @@ Under every run's hops the page shows "What each layer logged for this run": one
 
 - **This lab reads no product logs** (no Elasticsearch, no Docker socket, no `RUN_OBS_*` setting), so no row is ever tagged *logged*. A Mock run's rows are *simulated* (the mock computed them). A Real run's rows are *response*: an answer this lab received from PingOne, the Agent Gateway, or the Agent Registry. A layer with no row is *not logged* and says why.
 - The record is built once per run from the run's own hops and returned in the run answer as `run.runObservability` (an `{ error, message }` object if it could not be built; the run still answers). Hops that were skipped or not run, the Real run's own mismatch probe, the MA10 credential-broker note, and the call behind the tool (the lab never sees it) are never rows.
-- **Where the logs live and where they stream.** The only log this lab writes is its container's stdout: one line per decision, `<iso> airguard-lab decision step=<s> actor=<id> result=passed|stopped|unclear run=<id>`, never a token. It streams nowhere by itself; the family log collector can ship it to a SIEM when the collector is set to watch this container. The logs of PingOne, the Agent Gateway, Authorize and the registry are not read here.
+- **Where the logs live and where they stream.** The only log this lab writes is its container's stdout: one line per decision, `<iso> pingair-airline-lab decision step=<s> actor=<id> result=passed|stopped|unclear run=<id>`, never a token. It streams nowhere by itself; the family log collector can ship it to a SIEM when the collector is set to watch this container. The logs of PingOne, the Agent Gateway, Authorize and the registry are not read here.
 - **Not logged today:** PingOne sign-in and Authorize have no container log to read; the gateway's refusal and block lines are unconfirmed in any log; the PingOne audit reader does not exist yet.
 - **Time = when the lab computed it.** Hops carry no clock (the mock clock is fixed, Real hops are unstamped), so one run's rows share the moment the lab recorded them, in the six-layer order and hop order within a layer. A row's time is not when the product acted.
 - A Real-mode use case that stays Mock (rule 19, hop by hop) gets a Mock record, labelled Mock.

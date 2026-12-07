@@ -9,7 +9,7 @@
 // moment the lab recorded them. Rows of one run share that time and keep hop order. "Time = when the lab computed it."
 import { createRunObservability, LAYERS } from './runObservability.js';
 
-export const SERVICE = 'airguard-lab';
+export const SERVICE = 'pingair-airline-lab';
 const ID = /[^A-Za-z0-9._:@/-]/g;
 const idText = (v) => String(v == null || v === '' ? '-' : v).replace(ID, '_').slice(0, 64);
 const text = (v, n = 220) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
