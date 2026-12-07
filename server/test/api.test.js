@@ -52,7 +52,7 @@ test('a write sent with the shelf proxy origin is accepted only when SHELF_URL n
   }, { env: { ...MOCK_OK, SHELF_URL: 'https://other.example:8443' } });
 });
 
-test("mock sign-in accepts only the shelf proxy's own two headers; any other proxy header, a mismatch, or live mode behind it is refused", async () => {
+test("mock sign-in and Real accept only the shelf proxy's own two headers; any other proxy header or a mismatch is refused", async () => {
   const proxy = 'https://shelf.example:8443';
   const ours = { 'x-forwarded-host': 'shelf.example:8443', 'x-forwarded-proto': 'https', origin: proxy, 'sec-fetch-site': 'same-origin' };
   await withServer(async (url) => {
@@ -62,8 +62,13 @@ test("mock sign-in accepts only the shelf proxy's own two headers; any other pro
     }
     const wrongHost = await post(url, '/api/run/MA1', {}, { ...ours, 'x-forwarded-host': 'evil.example:8443', ...W('proxy-run-03') }); assert.equal(wrongHost.status, 403);
     const wrongProto = await post(url, '/api/run/MA1', {}, { ...ours, 'x-forwarded-proto': 'http', ...W('proxy-run-04') }); assert.equal(wrongProto.status, 403);
-    const live = await put(url, '/api/mode', { mode: 'live' }, { ...ours, ...W('proxy-run-05') }); assert.equal(live.status, 403, 'live never gets the exception');
   }, { env: { ...MOCK_OK, SHELF_URL: proxy } });
+  await withServer(async (url) => {
+    const live = await put(url, '/api/mode', { mode: 'live' }, { ...ours, ...W('proxy-run-05') }); assert.equal(live.status, 200, 'our proxy: Real allowed');
+    for (const extra of [{ 'x-forwarded-for': '203.0.113.9' }, { 'x-forwarded-host': 'evil.example:8443' }]) {
+      const r = await put(url, '/api/mode', { mode: 'live' }, { ...ours, ...extra, ...W('proxy-run-07') }); assert.equal(r.status, 403); assert.match((await r.json()).detail, /proxy/);
+    }
+  }, { env: { SHELF_URL: proxy, IDP: 'pingone' }, live: configuredLive() });
   await withServer(async (url) => {
     const r = await post(url, '/api/run/MA1', {}, { 'x-forwarded-host': 'shelf.example:8443', 'x-forwarded-proto': 'https', ...W('proxy-run-06') });
     assert.equal(r.status, 403, 'SHELF_URL names another proxy: refused');
