@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AIRLINE } from '../server/src/brand/airlineBrand.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -18,13 +19,13 @@ test('package.json has the standard scripts, requires Node 26 and the Dockerfile
   for (const s of ['start', 'dev', 'test', 'build', 'doctor', 'reset', 'prepare', 'smoke']) assert.ok(pkg.scripts[s], s);
   assert.equal(pkg.engines.node, '>=26');
   assert.equal((read('Dockerfile').match(/^FROM node:26-alpine/gm) || []).length, 2); assert.equal((read('Dockerfile').match(/^FROM /gm) || []).length, 2, 'every stage is Node 26');
-  assert.match(read('server/package.json'), /node --test test\/\*\.test\.js/, 'the server tests use a glob');
+  assert.match(read('server/package.json'), /node --test test\/\*\.test\.js src\/brand\/\*\.test\.mjs/, 'the server tests use both globs, including the shared brand tests');
   assert.match(pkg.scripts.test, /node --test scripts\/\*\.test\.mjs/);
 });
 
 test('the shelf entry is valid and portable: relative composeFile, loopback url, health path, catalog id D24, Demo kind', () => {
   const e = JSON.parse(read('docs/shelf-entry.json')).demos[0];
-  assert.equal(e.id, 'pingair-airline-lab'); assert.equal(e.name, 'AirGuard Airlines LAB'); assert.equal(e.kind, 'Demo'); assert.equal(e.healthPath, '/api/health');
+  assert.equal(e.id, 'pingair-airline-lab'); assert.equal(e.name, `${AIRLINE.name} LAB`); assert.equal(e.kind, 'Demo'); assert.equal(e.healthPath, '/api/health');
   assert.match(e.url, /^http:\/\/localhost:78\d\d$/);
   assert.equal(e.catalogId, 'D24');
   assert.equal(e.composeFile, 'pingair-airline-LAB/docker-compose.yml');
@@ -257,6 +258,8 @@ const KEEPS_OLD_NAME = {
   'video/take.py': 'default .env path, changes with the folder rename (a later step)',
   'docs/HANDOFF-2026-11-21.md': 'historical', 'docs/specs/2026-11-24-story-mode.md': 'a dated spec', 'CHANGELOG.md': 'history and the rename entry',
   'server/test/brand.test.js': 'pins the retired names',
+  'server/src/brand/airlineBrand.js': 'the byte-pinned shared brand detector keeps the retired Meridian name',
+  'web/src/brand/airlineBrand.js': 'the same canonical bytes, copied for the web build stage',
   'README.md': 'the rename note', 'CLAUDE.md': 'the rename note and what keeps the old name',
 };
 test('the repo-name strings are pingair-airline: no tracked file still says meridian-air unless it is on the keep list', () => {
@@ -282,5 +285,5 @@ test('the repo-name strings are pingair-airline: no tracked file still says meri
   for (const f of fs.readdirSync(path.join(root, 'deploy/k8s'))) assert.ok(!/meridian/i.test(read(`deploy/k8s/${f}`)), f);
   assert.match(read('deploy/k8s/ingress.yaml'), /secretName: pingair-airline-lab-tls/); assert.match(read('deploy/k8s/certificate.yaml'), /secretName: pingair-airline-lab-tls/);
   assert.match(read('web/src/App.jsx'), /github\.com\/curtismu7\/pingair-airline-LAB#readme/); assert.match(read('web/src/App.jsx'), /<VerifyMark id="pingair-airline-lab"/);
-  const pack = JSON.parse(read('content-pack.json')); assert.equal(pack.id, 'pingair-airline-lab'); assert.equal(pack.demo.id, 'pingair-airline-lab'); assert.equal(pack.demo.name, 'AirGuard Airlines LAB');
+  const pack = JSON.parse(read('content-pack.json')); assert.equal(pack.id, 'pingair-airline-lab'); assert.equal(pack.demo.id, 'pingair-airline-lab'); assert.equal(pack.demo.name, `${AIRLINE.name} LAB`);
 });

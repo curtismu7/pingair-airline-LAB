@@ -36,7 +36,7 @@ export async function runChecks({ env = process.env } = {}) {
   try { add('bind', 'pass', `${assertBindAllowed(bindHost(env), env)}${env.CALAB_BIND ? ' (CALAB_BIND opt-in)' : ' (loopback)'}`); }
   catch (e) { add('bind', 'fail', e.message); }
   const port = env.PORT === undefined || env.PORT === '' ? DEFAULT_PORT : Number(env.PORT);
-  const problem = portProblem(port);
+  const problem = portProblem(port, env);
   add('port-range', problem ? 'fail' : 'pass', problem || `${port} is inside ${PORT_MIN}-${PORT_MAX} and not reserved`);
   const file = settingsFile(env);
   // Says which file it reads and lists the missing Live settings by NAME; a value is never printed.

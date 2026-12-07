@@ -5,14 +5,21 @@ import assert from 'node:assert/strict';
 import { createReal, realConfig, assertAuthUrl, scrubError, REDIRECT_URI, PASSWORD_SHOWN } from '../src/real.js';
 import { createLive, liveConfig } from '../src/live.js';
 import { gatewayHeaders, TRUSTED_HEADERS, SENT_HEADERS, assertNoTrusted, parseAuditTrail, parseRpc, gatewayUrlProblem } from '../src/mcpClient.js';
-import { realGate, SE_MCP_TOOLS } from '../src/realGate.js';
+import { realGate, toolArgs, SE_MCP_TOOLS } from '../src/realGate.js';
 import { MANIFEST, findUseCase } from '../src/manifest.js';
 import { loadCast } from '../src/cast.js';
 import { installNetguard } from '../src/netguard.js';
 import { fullWanted, missingFull, FULL_KEYS } from '../src/settings.js';
 import { get, post, run, W, withServer } from './helpers.js';
+import { AIRLINE } from '../src/brand/airlineBrand.js';
 import { AGENT_AUDIENCE, AGENT_CLIENT_ID, AGENT_CLIENT_SECRET, AGENT_SCOPE, AUDIENCE, CLIENT_SECRET, DEMO_PASSWORD, DEMO_USERNAME, ENV_ID, SCOPE, USER_CLIENT_SECRET, fullSettingsFor, settingsFor, startFakePingOne } from './fakePingone.js';
 import { AUDIT_TRAIL, startFakeGateway } from './fakeGateway.js';
+
+test('Real tool arguments remain wire-compatible with the existing gateway fakes', () => {
+  // Batch 4 explicitly protects these payload strings, unlike the displayed Mock cast.
+  assert.equal(toolArgs('create_transfer', {}).description, 'AirGuard Airlines — Privilege in One Demo (Real)');
+  assert.equal(toolArgs('cancel_airline_reservation', {}).reason, 'Customer refund request — AirGuard Airlines Privilege in One Demo (Real)');
+});
 
 // MA_ENV_FILE: an empty temp settings file, so the gating tests see the pinned defaults (no CIBA/registry/A2A
 // settings leaking in from the repo's own .env, which this checkout legitimately carries for Docker runs).

@@ -38,10 +38,12 @@ function makeCtx(uc, { cast, vertical, persona, traceparent, seed, brain, said, 
   const tool = uc.primaryTool ? toolFor(cast, uc.primaryTool) : cast.castReadTool;
   const trace = newTrace(traceparent, `${seed}:${uc.id}:${vertical}:${person.key}`);
   const host = cast.castHost;
+  // Other verticals still use their existing <host>.example hosts; the airline pack carries the shared email domain.
+  const domain = cast.castEmailDomain || `${host}.example`;
   const ctx = {
     uc, cast, vertical, sit, person, role, tool, trace, hops: [], tokens: [], clock: T0, halted: null, pending: null, probeDenied: false,
     amount: typeof amountIn === 'number' ? amountIn : typeof sit.amount === 'number' ? sit.amount : undefined, event: sit.event || null, gwDone: false, seenProofs: new Set(),
-    urls: { idp: 'https://idp.mock.example/as', bff: `https://bff.${host}.example`, agent: `https://agent.${host}.example`, llm: 'https://llm.mock.example', gw: `https://gateway.${host}.example`, mcp: `https://mcp.${host}.example`, api: `https://api.${host}.example`, registry: `https://registry.${host}.example`, a2a: `https://a2a.${host}.example` },
+    urls: { idp: 'https://idp.mock.example/as', bff: `https://bff.${domain}`, agent: `https://agent.${domain}`, llm: 'https://llm.mock.example', gw: `https://gateway.${domain}`, mcp: `https://mcp.${domain}`, api: `https://api.${domain}`, registry: `https://registry.${domain}`, a2a: `https://a2a.${domain}` },
     scope: SCOPE_FOR_ROLE[role] || `tools:${tool || 'none'}`,
     agent: { id: cast.castAgent, label: cast.castAgent }, agents: [],
     user: null, exchanged: null, // the user token and the latest exchanged token (signed views)
@@ -336,7 +338,7 @@ function toolCall(ctx) {
 function apiKeyPath(ctx) {
   const route = `/v1/${String(ctx.tool).replace(/_/g, '-')}`;
   hop(ctx, 'vault-key-inject', {
-    from: 'gateway', to: 'credentials', method: 'GET', url: `https://vault.${ctx.cast.castHost}.example/routes${route}/key`,
+    from: 'gateway', to: 'credentials', method: 'GET', url: `https://vault.${ctx.cast.castEmailDomain || `${ctx.cast.castHost}.example`}/routes${route}/key`,
     resBody: { route, api_key: '[write-only]', note: 'the key stays on the server; it is never shown or logged' },
     detail: { kv: [['vault bridge', 'mock vault (lab)'], ['service key', '[write-only]']] },
   });

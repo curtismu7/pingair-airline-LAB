@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import { portProblem } from '../server/src/safety.js';
 import { REAL_KEYS } from '../server/src/settings.js';
@@ -106,6 +107,19 @@ test('owner 2026-11-09/11-10: no env_file; the container gets exactly the listed
   for (const k of ['PINGONE_ENVIRONMENT_ID', 'PINGONE_REGION', 'PINGONE_CLIENT_ID', 'PINGONE_CLIENT_SECRET', 'MA_ALLOW_LIVE', ...REAL_KEYS.filter((x) => x.startsWith('MA_'))]) assert.equal(env[k], `\${${k}:-}`, `${k} defaults to empty: a clone with no .env is Mock with Real disabled`);
   assert.deepEqual(Object.keys(env).filter((k) => /SECRET|PASSWORD|TOKEN|KEY|PINGONE|CLIENT|USERNAME|GATEWAY|AUDIENCE|SCOPE|SIEM|CIBA|REGISTRY|TENANT|A2A|LLM|OBS|HITL|MA6_APPROVAL/.test(k)).sort(), [...REAL_KEYS].sort(), 'no other secret-like name: exactly the Real settings the server reads (SIEM names are the optional evidence-leg settings)');
   assert.ok(!Object.keys(env).some((k) => /PASSWORD/.test(k)), 'no password is ever passed: the person types it in the Sign in dialog');
+});
+
+test('the Docker web stage can resolve every server-side brand import used by web', () => {
+  const docker = here('Dockerfile');
+  const webStage = docker.split(/^FROM /m)[1];
+  const webImports = [...here('web/src/App.jsx').matchAll(/from ['"]([^'"]+)['"]/g)].map((m) => m[1]);
+  for (const specifier of webImports) {
+    if (!specifier.includes('brand/airlineBrand')) continue;
+    const source = path.posix.normalize(path.posix.join('web/src', specifier));
+    assert.match(source, /^web\//, 'brand imports stay in the web build context');
+    assert.ok(fs.existsSync(new URL(`../${source}`, import.meta.url)), `${source} exists`);
+    assert.match(webStage, /^COPY web web$/m, 'the web build copies its complete source tree');
+  }
 });
 
 test('the compose name-list check fails on an extra secret, an env_file or a hard-coded PingOne value', () => {

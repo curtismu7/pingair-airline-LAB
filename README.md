@@ -1,6 +1,6 @@
-# AirGuard Airlines LAB
+# PingAir Airlines LAB
 
-The Airline That Runs on Agents. One day at AirGuard Airlines, told in 11 chat-first scenes: the passenger books through an MCP gateway, the copilot's LLM calls are routed and budgeted, a partner agent from AWS arrives over A2A, an attacker tries prompt injection, a $4,000 refund needs a human, and the auditor asks Elasticsearch for evidence. A simulation: a mock engine produces every token, hop and decision offline. An owner-only Real mode makes real calls to one PingOne environment.
+The Airline That Runs on Agents. One day at PingAir Airlines, told in 11 chat-first scenes: the passenger books through an MCP gateway, the copilot's LLM calls are routed and budgeted, a partner agent from AWS arrives over A2A, an attacker tries prompt injection, a $4,000 refund needs a human, and the auditor asks Elasticsearch for evidence. A simulation: a mock engine produces every token, hop and decision offline. An owner-only Real mode makes real calls to one PingOne environment.
 
 Tier: Demo
 
@@ -10,7 +10,7 @@ Catalog: D24
 
 ## Video
 
-[AirGuard Real short video (2026-12-05)](https://github.com/curtismu7/pingair-airline-LAB/releases/tag/pingair-airline-lab-video-2026-12-05): 2:14, recorded in Real mode. MA2 asks a model through the PingOne Privilege AI gateway; in MA3 the gateway refuses a capped key's third call with its reason.
+[Real short video (2026-12-05)](https://github.com/curtismu7/pingair-airline-LAB/releases/tag/pingair-airline-lab-video-2026-12-05): 2:14, recorded in Real mode. MA2 asks a model through the PingOne Privilege AI gateway; in MA3 the gateway refuses a capped key's third call with its reason.
 
 ## The scenes
 
@@ -57,6 +57,10 @@ HOST_PORT=7834 docker compose up --build -d
 
 Open http://127.0.0.1:7834/ (health at `/api/health`). The port is published on `127.0.0.1` only; the container runs as a non-root user, read-only, capabilities dropped. Use OrbStack, never Docker Desktop.
 
+## Optional customer branding
+
+`customer.config.example.json` names **PingAir Airlines**. Copy it to the git-ignored `customer.config.json` only if you want to override the chosen vertical: its `cast.brand` and one-label `cast.host` win over the shared PingAir default. If you already have a config carrying the former airline brand, remove the file or edit/remove those two values to return to PingAir; keep `Fabrikam Bank` or another customer name when that is your intentional override.
+
 ## Ports, and what to do if the port is taken
 
 ```
@@ -91,8 +95,8 @@ Owner-run only, never run by an agent. In order:
 
 - The full-Real gateway path is UNVERIFIED on a real tenant; the owner re-runs `node scripts/owner/pingone-real-setup.mjs --apply` once and then exercises one scene in Real.
 - The `agentcore-pingone-demo` hand-off (MA9) points at a lab whose Docker standalone is the governance/agentcore lab; verify the shelf id when the repo is published.
-- The repo is `curtismu7/pingair-airline-LAB` (owner, 2026-12-07; it was `airguard-LAB`, and before 2026-11-28 `meridian-air-LAB`). GitHub redirects both old names.
-- **Before recreating the stack after the 2026-12-07 rename (the compose project is now `pingair-airline-lab`, so the container is `pingair-airline-lab-pingair-airline-lab-1`):** (1) the shared lab-proxy (`AI-DEMO-Standalone/shared/lab-proxy/nginx.conf`) must point `/pingair-airline/` at the new container, with a 301 from the old `/meridian-air/` path; (2) stop the old project first with `docker compose -p airguard-lab down`, because it still holds `127.0.0.1:7832` and `:7834`; (3) then start the new project. The shelf entry id is `pingair-airline-lab` (composeFile `pingair-airline-LAB/docker-compose.yml`), which the header verification mark (`<VerifyMark id="pingair-airline-lab">`) looks up. The proxy path `/pingair-airline/` is only a spare PingOne redirect URI; Real signs in through `http://127.0.0.1:5603/callback`.
+- The repo is `curtismu7/pingair-airline-LAB` (owner, 2026-12-07). GitHub redirects its two earlier repository names, recorded in the dated handoff.
+- **Before recreating the stack after the 2026-12-07 rename (the compose project is now `pingair-airline-lab`, so the container is `pingair-airline-lab-pingair-airline-lab-1`):** (1) the shared lab-proxy (`AI-DEMO-Standalone/shared/lab-proxy/nginx.conf`) must point `/pingair-airline/` at the new container, with a 301 from the old `/meridian-air/` path; (2) stop the previous repository's compose project (`-p` followed by its pre-rename repository slug, in lowercase) before starting this one, because it holds `127.0.0.1:7832` and `:7834`; (3) then start the new project. The shelf entry id is `pingair-airline-lab` (composeFile `pingair-airline-LAB/docker-compose.yml`), which the header verification mark (`<VerifyMark id="pingair-airline-lab">`) looks up. The proxy path `/pingair-airline/` is only a spare PingOne redirect URI; Real signs in through `http://127.0.0.1:5603/callback`.
 
 ## Run observability (rule 27)
 

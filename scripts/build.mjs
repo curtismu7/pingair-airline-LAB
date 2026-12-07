@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_CAST } from '../server/src/cast.js';
+import { AIRLINE } from '../server/src/brand/airlineBrand.js';
 import { renderTalkTrackMarkdown } from '../server/src/story.js';
 import { loadManifest } from '../server/src/manifest.js';
 import { buildPack } from './build-content-pack.mjs';
@@ -26,6 +27,7 @@ if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
 const web = spawnSync('npm', ['run', 'build', '-w', 'web'], { cwd: ROOT, stdio: 'inherit' });
 if (web.status !== 0) { console.error('the web build failed'); process.exit(1); }
 const html = fs.readFileSync(path.join(ROOT, 'web/dist/index.html'), 'utf8');
+if (!html.includes(`<title>${AIRLINE.name} — Privilege in One Demo</title>`)) { console.error('web/dist/index.html does not have the canonical airline title'); process.exit(1); }
 const foreign = [...html.matchAll(/(?:src|href)="(https?:)?\/\/[^"]+"/g)].map((x) => x[0]);
 if (foreign.length) { console.error(`web/dist/index.html loads from another origin: ${foreign.length} reference(s)`); process.exit(1); }
 console.log('build ok: manifest valid (11 scenes), talk track and content pack in sync, pack validates, web built into web/dist (same-origin assets only)');

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState, lazy, Suspense } from "react";
 import StoryToggle, { storyKey, readView } from "./story/StoryToggle.jsx";
+import { AIRLINE } from "./brand/airlineBrand.js";
 
 // Story mode is loaded only when the viewer switches it on, so the page in Demo mode does not pay for it.
 const StoryRoot = lazy(() => import("./StoryRoot.jsx"));
@@ -427,7 +428,7 @@ export default function App() {
       <header className="shell-bar">
         <div className="shell-brand">
           <span className="shell-logo" aria-hidden="true">P</span>
-          <h1 className="shell-name">AirGuard Airlines — Privilege in One Demo</h1>
+          <h1 className="shell-name">{AIRLINE.name} — Privilege in One Demo</h1>
           <span className="shell-badge" data-testid="mode-badge">{mode === "live" ? "Real" : mode === "mock" ? "Mock" : "Mode ?"}</span>
         </div>
         {!presenter && (

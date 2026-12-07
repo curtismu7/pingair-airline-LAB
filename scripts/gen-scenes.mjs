@@ -1,4 +1,4 @@
-// Generates data/usecases.json for the AirGuard Airlines lab: the 11 airline scenes.
+// Generates data/usecases.json for the PingAir Airlines lab: the 11 airline scenes.
 // Each scene reuses a chain shape proven in the parent engine (same step
 // names, same STEPS handlers) with airline story text. Sources for the security
 // claims: the shared hop catalog (spec refs), the lab's own hop labels.
@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AIRLINE } from '../server/src/brand/airlineBrand.js';
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../data/usecases.json');
 
@@ -216,7 +217,7 @@ const manifest = {
   source: {
     repo: 'pingair-airline-LAB',
     file: 'scripts/gen-scenes.mjs',
-    note: '11 airline scenes for the AirGuard Airlines lab. Chain shapes and step names reuse the parent engine (proven hop kinds); story text is the airlines vertical pack. Run scripts/gen-scenes.mjs to regenerate; do not hand-edit.',
+    note: `11 airline scenes for the ${AIRLINE.name} lab. Chain shapes and step names reuse the parent engine (proven hop kinds); story text is the airlines vertical pack. Run scripts/gen-scenes.mjs to regenerate; do not hand-edit.`,
   },
   meta: {
     counts: scenes.reduce((acc, s) => ({ ...acc, [s.track]: (acc[s.track] || 0) + 1 }), {}),

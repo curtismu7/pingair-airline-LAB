@@ -3,6 +3,7 @@
 // Every person, agent and host in a pack is synthetic: only .example hosts, no real company, tenant or account.
 import fs from 'node:fs';
 import { scanHosts } from './safety.js';
+import { AIRLINE } from './brand/airlineBrand.js';
 
 const TOKEN = /\{\{(\w+)\}\}/g;
 const MAX_CAST = 40;
@@ -14,8 +15,8 @@ export const TOOL_ROLES = { get_account_balance: 'read', create_transfer: 'write
 
 export const VERTICALS = {
   airlines: {
-    castBrand: 'AirGuard Airlines', castHost: 'airguard', castUser: 'emma.hartley', castUser2: 'noah.reyes', castOwner2: 'grace.okafor', castAgent: 'passenger-chat-agent', castAgent2: 'rebooking-specialist', castAgent3: 'rogue-travel-bot',
-    castAdmin: 'priya.nair', castMoney: 'SkyMiles account', castReadTool: 'get_itinerary', castWriteTool: 'issue_refund', castSensitiveTool: 'get_member_profile', castA2aTool: 'request_rebooking',
+    castBrand: AIRLINE.name, castHost: AIRLINE.host, castUser: 'emma.hartley', castUser2: 'noah.reyes', castOwner2: 'grace.okafor', castAgent: 'passenger-chat-agent', castAgent2: 'rebooking-specialist', castAgent3: 'rogue-travel-bot',
+    castAdmin: 'priya.nair', castMoney: `${AIRLINE.loyaltyProgram} account`, castReadTool: 'get_itinerary', castWriteTool: 'issue_refund', castSensitiveTool: 'get_member_profile', castA2aTool: 'request_rebooking',
     castAsset: 'booking', castAction: 'refund', castGroup: 'gold-tier',
   },
   banking: {
@@ -35,7 +36,6 @@ export const VERTICALS = {
   },
 };
 export const DEFAULT_VERTICAL = 'airlines';
-export const DEFAULT_CAST = VERTICALS[DEFAULT_VERTICAL];
 
 // Vertical ids named in the source's vertical list, minus banking/healthcare/retail (full packs) and minus one customer-flavoured name that is left out.
 // Data stubs: an id and a label, nothing else.
@@ -73,7 +73,10 @@ export const verticalList = () => [
 
 // Only brand and host as short plain strings from the optional, git-ignored customer.config.json; anything else in the file is ignored.
 export function loadCast(file, vertical = DEFAULT_VERTICAL) {
-  const cast = { ...VERTICALS[verticalFrom(vertical)] };
+  const id = verticalFrom(vertical);
+  const cast = { ...VERTICALS[id] };
+  // Airline-template extras are derived here, so the four persisted cast packs keep one schema.
+  if (id === 'airlines') Object.assign(cast, { castEmailDomain: AIRLINE.emailDomain, castLoyalty: AIRLINE.loyaltyProgram });
   if (!file) return cast;
   try {
     const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -86,8 +89,11 @@ export function loadCast(file, vertical = DEFAULT_VERTICAL) {
       cast[key] = short === 'brand' ? clean : clean.toLowerCase();
     }
   } catch { /* no file or not JSON: the defaults */ }
+  if (id === 'airlines') cast.castEmailDomain = `${cast.castHost}.example`;
   return cast;
 }
+
+export const DEFAULT_CAST = loadCast(null);
 
 // Personas: the signed-in customer. standard = the pack's castUser; premium = castUser2, a member of castGroup (drives UC9 vs UC21).
 export const PERSONAS = ['standard', 'premium'];
@@ -115,7 +121,7 @@ export const toolFor = (cast, tool, { remap = false } = {}) => {
   // remap=true asks for the SE-served tool: the vertical's explicit override when it exists, else the
   // cast's own tool (the banking/health/retail casts name tools the server actually serves).
   if (remap) {
-    const byBrand = Object.entries(REAL_TOOLS).find(([brand]) => brand === cast.castHost || brand === 'airlines' && cast.castBrand === 'AirGuard Airlines');
+    const byBrand = Object.entries(REAL_TOOLS).find(([brand]) => brand === cast.castHost || brand === 'airlines' && cast.castBrand === AIRLINE.name);
     const override = byBrand?.[1]?.[role];
     if (override !== undefined) return override ?? `(no SE tool for the ${role} role)`;
   }

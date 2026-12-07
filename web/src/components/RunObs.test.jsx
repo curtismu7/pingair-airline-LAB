@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { RunResult, RUN_OBS_STREAMS } from "./RunPanel";
+import { AIRLINE } from "../brand/airlineBrand.js";
 import { setJsonView } from "./JsonPane.jsx";
 import { errorRecord, mockRecord, realRecord } from "../run-observability/fixtures";
 import { guidedBody, mockInRealBody, realBody, runBody } from "../testFixtures";
@@ -18,6 +19,7 @@ describe("the run observability panel in the run result", () => {
     expect(within(panel).getByTestId("ro-table")).toBeTruthy();
     expect(within(panel).getByTestId("ro-basis").textContent).toMatch(/simulat/i);
     expect(RUN_OBS_STREAMS.length).toBe(2);
+    expect(RUN_OBS_STREAMS[0].product).toBe(`${AIRLINE.name} lab server (this lab)`);
     expect(within(panel).getByTestId("ro-streams").textContent).toMatch(/lab container's stdout/);
     expect(screen.queryByTestId("ro-mismatch")).toBeNull();
   });

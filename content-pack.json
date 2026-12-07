@@ -1,16 +1,16 @@
 {
   "schema": "demo-content-pack/1",
   "id": "pingair-airline-lab",
-  "title": "AirGuard Airlines LAB",
+  "title": "PingAir Airlines LAB",
   "version": "0.1.0",
   "demo": {
     "id": "pingair-airline-lab",
-    "name": "AirGuard Airlines LAB",
+    "name": "PingAir Airlines LAB",
     "catalog": "D24",
     "baseUrl": "http://localhost:5600",
     "doctor": "/api/health",
     "tags": [
-      "airguard",
+      "pingair",
       "token-exchange",
       "act-claim",
       "authorize",
