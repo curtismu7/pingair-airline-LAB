@@ -14,7 +14,7 @@ import ExtraPage from "./components/ExtraPage";
 import { DEFAULTS, cleanConfig, chooseTab, setView } from "./quickConfig";
 import PROMPTS_DATA from "../../data/prompts.json";
 import HANDOFF_DATA from "../../data/handoff.json";
-import { AIRLINE } from "../../server/src/brand/airlineBrand.js";
+import { AIRLINE } from "./brand/airlineBrand.js";
 
 // The fixture catalog plus the routes and prompts the Step 1 UI reads. UC2.6 is a computed hand-off, UC-LEARN2 a guided one. UC2 runs here and
 // opens the Agent to agent page; its route is the real one from data/handoff.json (owner, 2026-11-09: keep #page-a2a).
