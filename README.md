@@ -95,8 +95,8 @@ Owner-run only, never run by an agent. In order:
 
 - The full-Real gateway path is UNVERIFIED on a real tenant; the owner re-runs `node scripts/owner/pingone-real-setup.mjs --apply` once and then exercises one scene in Real.
 - The `agentcore-pingone-demo` hand-off (MA9) points at a lab whose Docker standalone is the governance/agentcore lab; verify the shelf id when the repo is published.
-- The repo is `curtismu7/pingair-airline-LAB` (owner, 2026-12-07). GitHub redirects its two earlier repository names, recorded in the dated handoff.
-- **Before recreating the stack after the 2026-12-07 rename (the compose project is now `pingair-airline-lab`, so the container is `pingair-airline-lab-pingair-airline-lab-1`):** (1) the shared lab-proxy (`AI-DEMO-Standalone/shared/lab-proxy/nginx.conf`) must point `/pingair-airline/` at the new container, with a 301 from the old `/meridian-air/` path; (2) stop the previous repository's compose project (`-p` followed by its pre-rename repository slug, in lowercase) before starting this one, because it holds `127.0.0.1:7832` and `:7834`; (3) then start the new project. The shelf entry id is `pingair-airline-lab` (composeFile `pingair-airline-LAB/docker-compose.yml`), which the header verification mark (`<VerifyMark id="pingair-airline-lab">`) looks up. The proxy path `/pingair-airline/` is only a spare PingOne redirect URI; Real signs in through `http://127.0.0.1:5603/callback`.
+- The repo is `curtismu7/pingair-airline-LAB` (owner, 2026-12-07; it was `airguard-LAB`, and before 2026-11-28 `meridian-air-LAB`). GitHub redirects both old names.
+- **Before recreating the stack after the 2026-12-07 rename (the compose project is now `pingair-airline-lab`, so the container is `pingair-airline-lab-pingair-airline-lab-1`):** (1) the shared lab-proxy (`AI-DEMO-Standalone/shared/lab-proxy/nginx.conf`) must point `/pingair-airline/` at the new container, with a 301 from the old `/meridian-air/` path; (2) stop the old project first with `docker compose -p airguard-lab down`, because it still holds `127.0.0.1:7832` and `:7834`; (3) then start the new project. The shelf entry id is `pingair-airline-lab` (composeFile `pingair-airline-LAB/docker-compose.yml`), which the header verification mark (`<VerifyMark id="pingair-airline-lab">`) looks up. The proxy path `/pingair-airline/` is only a spare PingOne redirect URI; Real signs in through `http://127.0.0.1:5603/callback`.
 
 ## Run observability (rule 27)
 
@@ -128,7 +128,7 @@ Everything in Mock — and Mock is the only mode this repo runs out of the box.
 
 ## Tests
 
-`npm test` runs the server tests (`node --test test/*.test.js`, a glob) and the script tests. The web tests are vitest (`npm test -w web`). `npm run e2e` (after `npm run build`) drives the built app in a real Chromium against three loopback labs (mock, hosted, full Real against fakes): the pages, the collapsed-by-default sidebar, the evidence tabs, a Real run, a gateway DENY. `npm run doctor` preflights; Reset (`npm run reset`) clears a workspace's runs (a restart clears them all too) and `npm run smoke` rounds it out.
+`npm test` runs the server tests (`node --test test/*.test.js src/brand/*.test.mjs`, both globs) and the script tests. The web tests are vitest (`npm test -w web`). `npm run e2e` (after `npm run build`) drives the built app in a real Chromium against three loopback labs (mock, hosted, full Real against fakes): the pages, the collapsed-by-default sidebar, the evidence tabs, a Real run, a gateway DENY. `npm run doctor` preflights; Reset (`npm run reset`) clears a workspace's runs (a restart clears them all too) and `npm run smoke` rounds it out.
 
 ## Troubleshooting
 

@@ -1,7 +1,7 @@
 // The airline's display brand comes from the shared file. The repo is pingair-airline-LAB; schema ids, the PingOne app names
 // ("Meridian Air LAB Sign-in" / "... Agent") and the SIEM marker prefix keep "meridian-air" on purpose (the list is in scripts/repo.test.mjs).
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -14,7 +14,12 @@ const root = join(import.meta.dirname, '..', '..');
 // A viewer must never see a retired brand. The only Meridian exceptions are genuinely historical tenant objects;
 // the SIEM marker (`meridian-air-<12 hex>`) is a search key for evidence already written, not an airline name.
 const MERIDIAN = /Meridian Air(?! LAB (Sign-in|Agent))/i;
-const readable = (v) => JSON.stringify(v).replace(/meridian-air-[0-9a-f]{12}/g, '');
+const readable = (v, replacer) => JSON.stringify(v, replacer ? (_key, value) => replacer(value, _key) : undefined).replace(/meridian-air-[0-9a-f]{12}/g, '');
+const historicalNames = (text) => text
+  .replace(/Meridian Air LAB (Sign-in|Agent)/g, '')
+  .replace(/it was `airguard-LAB`, and (?:before 2026-11-28 )?`meridian-air-LAB`/g, '')
+  .replace(/it was airguard-LAB, and meridian-air-LAB before 2026-11-28/g, '')
+  .replace(/docker compose -p airguard-lab down/g, '');
 function retired(text) {
   return [...findRetiredNames(text), ...(MERIDIAN.test(text) ? ['Meridian Air'] : []), ...(text.includes('airguard.example') ? ['airguard host'] : [])];
 }
@@ -23,8 +28,11 @@ function retired(text) {
 test('brand: all six copied files and both pins match the shared source', () => {
   for (const dir of ['server/src/brand', 'web/src/brand']) for (const file of ['airlineBrand.js', 'airlineBrand.test.mjs']) {
     const exact = join(root, dir, file);
-    const hash = execFileSync('shasum', ['-a', '256', exact], { encoding: 'utf8' }).split(' ')[0];
-    assert.match(readFileSync(join(root, 'server/src/brand/brand.sha256'), 'utf8'), new RegExp(`^${hash}  ${file}$`, 'm'));
+    const hash = createHash('sha256').update(readFileSync(exact)).digest('hex');
+    for (const dir of ['server/src/brand', 'web/src/brand']) {
+      const pin = readFileSync(join(root, dir, 'brand.sha256'), 'utf8');
+      assert.match(pin, new RegExp(`^${hash}  ${file}$`, 'm'));
+    }
   }
   assert.deepEqual(Object.keys(VERTICALS[AIRLINE.vertical]).filter((k) => k === 'castBrand' || k === 'castHost'), ['castBrand', 'castHost']);
 });
@@ -59,7 +67,7 @@ test('brand: health, story, captions, use cases, prompts and every rendered run 
       seen[`MA${i}`] = await r.json();
     }
     // WHY.id and its matching talk-track id stay `why-airguard` to preserve external links; they are data, not airline names.
-    const displayText = (value, key) => (key === 'id' ? undefined : readable(value));
+    const displayText = (value, key) => (key === 'id' ? undefined : value);
     for (const [surface, body] of Object.entries(seen)) assert.deepEqual(retired(readable(body, displayText)), [], surface);
     assert.match(readable(seen.MA1), new RegExp(AIRLINE.host));
     assert.match(readable(seen.MA1), new RegExp(AIRLINE.emailDomain));
@@ -69,13 +77,45 @@ test('brand: health, story, captions, use cases, prompts and every rendered run 
 // Regression: generated content and the visible docs/captions carry the new brand, while historical records stay untouched.
 test('brand: viewer-facing text and generated files have no retired airline name or host', () => {
   const files = ['web/index.html', 'web/src/App.jsx', 'server/src/data.js', 'data/usecases.json', 'data/replies.json', 'data/handoff.json', 'content-pack.json', 'docs/talk-track.md', 'docs/shelf-entry.json', 'docs/use-case-routing.md', 'video/captions.md', 'video/SCRIPT.md', 'README.md', 'CLAUDE.md', 'package.json', 'web/package.json'];
-  const protectedRecords = (name) => ['README.md', 'CLAUDE.md'].includes(name) || name.startsWith('video/') || name.startsWith('releases/');
-  for (const f of files.filter((name) => !protectedRecords(name))) assert.deepEqual(retired(readFileSync(join(root, f), 'utf8')), [], f);
+  const protectedRecords = (name) => name === 'video/SCRIPT.md' || (name.startsWith('video/') && name !== 'video/captions.md') || name.startsWith('releases/');
+  const scanned = files.filter((name) => !protectedRecords(name));
+  for (const required of ['README.md', 'CLAUDE.md', 'video/captions.md']) assert.ok(scanned.includes(required), `${required} reaches the retired-name scan`);
+  for (const f of scanned) {
+    const text = historicalNames(readFileSync(join(root, f), 'utf8'));
+    assert.deepEqual(retired(text), [], f);
+    assert.deepEqual(retired(`${text}\nAirGuard Airlines`), ['AirGuard Airlines'], `${f} scan catches a reintroduced display brand`);
+  }
   const pageTitle = readFileSync(join(root, 'web/index.html'), 'utf8').match(/<title>(.*)<\/title>/)?.[1];
   const vite = readFileSync(join(root, 'web/vite.config.js'), 'utf8');
   assert.equal(pageTitle, '%AIRLINE_NAME% — Privilege in One Demo', 'source HTML contains a Vite placeholder, never a duplicated airline literal');
   assert.match(vite, /import \{ AIRLINE \} from "\.\/src\/brand\/airlineBrand\.js"/);
   assert.match(vite, /html\.replace\("<title>%AIRLINE_NAME% — Privilege in One Demo<\/title>", `<title>\$\{AIRLINE\.name\} — Privilege in One Demo<\/title>`\)/);
+});
+
+test('brand: non-airline packs preserve their original literals', () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(VERTICALS).map(([key, pack]) => [key, [pack.castBrand, pack.castHost]])), {
+    airlines: ['PingAir Airlines', 'pingair'], banking: ['Fabrikam Bank', 'fabrikam'],
+    healthcare: ['Contoso Health', 'contoso'], retail: ['Northwind Retail', 'northwind'],
+  });
+});
+
+test('brand: serialization preserves the replacer and omits protected records', () => {
+  const displayText = (value, key) => key === 'id' ? undefined : value;
+  assert.equal(readable({ id: 'why-airguard', missing: undefined, nested: { id: 'nested-secret', keep: 'shown' } }, displayText), '{"nested":{"keep":"shown"}}');
+  assert.equal(readable({ outer: { id: 'nested-secret', keep: 'shown' } }, displayText), '{"outer":{"keep":"shown"}}');
+  assert.equal(readable({ proof: 7 }, (value, key) => typeof value === 'number' ? value * 2 : value), '{"proof":14}');
+  const historicalNote = {
+    'README.md': 'it was `airguard-LAB`, and before 2026-11-28 `meridian-air-LAB`',
+    'CLAUDE.md': 'it was airguard-LAB, and meridian-air-LAB before 2026-11-28',
+  };
+  for (const file of ['README.md', 'CLAUDE.md']) {
+    const source = readFileSync(join(root, file), 'utf8');
+    assert.equal(source.split(historicalNote[file]).length - 1, 1, `${file} preserves its exact dated rename note once`);
+    const text = historicalNames(source);
+    assert.ok(!text.includes('airguard-LAB'), `${file} permits only its exact historical rename note`);
+    assert.ok(!text.includes('meridian-air-LAB'), `${file} permits only its exact historical rename note`);
+  }
+  assert.match(readFileSync(join(root, 'README.md'), 'utf8'), /docker compose -p airguard-lab down/);
 });
 
 // Regression: flight codes move with AIRLINE.flightPrefix; neither retired code can survive in content or a run.
