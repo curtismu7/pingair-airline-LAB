@@ -6,6 +6,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MANIFEST, findUseCase } from './manifest.js';
 import { isFullVertical } from './cast.js';
+import { TRACK_LABELS } from './trackLabels.js';
+
+export { TRACK_LABELS } from './trackLabels.js';
 
 const DATA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../data');
 export const ROUTE_KINDS = ['Here', 'Here + go deeper', 'Hand off', 'Guide'];
@@ -64,6 +67,6 @@ export function promptsFor(vertical) {
   if (!Object.hasOwn(PROMPTS.verticals, vertical)) return [];
   return PROMPTS.verticals[vertical].map((e) => {
     const uc = findUseCase(e.uc);
-    return { uc: uc.id, text: e.text, title: uc.title, track: uc.track, expectedOutcome: uc.expectedOutcome, route: routeOf(uc.id).route };
+    return { uc: uc.id, id: uc.id, text: e.text, title: uc.title, track: uc.track, category: TRACK_LABELS[uc.track], expectedOutcome: uc.expectedOutcome, route: routeOf(uc.id).route };
   });
 }

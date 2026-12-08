@@ -14,6 +14,7 @@ import { get, post, run, W, withServer } from './helpers.js';
 import { AIRLINE } from '../src/brand/airlineBrand.js';
 import { AGENT_AUDIENCE, AGENT_CLIENT_ID, AGENT_CLIENT_SECRET, AGENT_SCOPE, AUDIENCE, CLIENT_SECRET, DEMO_PASSWORD, DEMO_USERNAME, ENV_ID, SCOPE, USER_CLIENT_SECRET, fullSettingsFor, settingsFor, startFakePingOne } from './fakePingone.js';
 import { AUDIT_TRAIL, startFakeGateway } from './fakeGateway.js';
+import { prepareConsoleRun } from '../../web/src/consoleData.js';
 
 test('Real tool arguments remain wire-compatible with the existing gateway fakes', () => {
   // Batch 4 explicitly protects these payload strings, unlike the displayed Mock cast.
@@ -107,6 +108,36 @@ test('the full chain: pi.flow sign-in, agent token, TWO token exchanges (act = a
     assert.ok(!JSON.stringify(r.body).includes('fake-refresh-never-shown'), 'the refresh token is dropped');
     // A token is raw in the token list only: no hop (request, response or note) carries one of the four.
     for (const t of x.tokens) assert.ok(!JSON.stringify(x.hops).includes(t.raw), `a hop carries the raw ${t.label}`);
+  });
+});
+
+test('Console preparation consumes the SAME full Real API record: hops, raw teaching tokens and trace are preserved; secrets stay out', async () => {
+  await withFull(async (url, { gw }) => {
+    await toReal(url); await signIn(url);
+    const response = await run(url, 'MA2', { vertical: 'banking', mode: 'live' }, { traceparent: TP });
+    assert.equal(response.status, 200);
+    assert.ok(response.body.run, JSON.stringify(response.body));
+    const prepared = prepareConsoleRun({ ...response, ok: response.body.ok });
+    const x = response.body.run;
+    assert.equal(prepared.empty, false);
+    assert.equal(prepared.run, x);
+    assert.equal(prepared.mode, 'real');
+    assert.equal(prepared.traceId, x.traceId);
+    assert.equal(prepared.traceparent, x.traceparent);
+    assert.equal(prepared.run.hops, x.hops);
+    assert.equal(prepared.run.tokens, x.tokens);
+    assert.equal(prepared.run.hops.filter((h) => h.source === 'real').length, 9);
+    assert.equal(prepared.run.tokens.filter((t) => t.real && t.raw.split('.').length === 3).length, 4);
+    noRawTokens(prepared.run, 'Console Real record');
+    noSecret(JSON.stringify(prepared), 'Console Real record');
+    assert.equal(prepared.traceparent.split('-')[1], TP.split('-')[1]);
+
+    gw.state.behaviour = 'deny';
+    const denied = await run(url, 'MA2', { vertical: 'banking', mode: 'live' });
+    const refused = prepareConsoleRun({ ...denied, ok: denied.body.ok });
+    assert.equal(refused.run.hops.find((h) => h.kind === 'authorize-decision').decision.outcome, 'DENY');
+    assert.equal(refused.run.hops.find((h) => h.kind === 'tool-refused').source, 'real');
+    assert.ok(refused.run.hops.filter((h) => h.source === 'not-run').length > 0, 'only the server records which remaining hops did not run');
   });
 });
 
