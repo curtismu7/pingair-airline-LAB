@@ -6,9 +6,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MANIFEST, findUseCase } from './manifest.js';
 import { isFullVertical } from './cast.js';
-import { TRACK_LABELS } from './trackLabels.js';
+import { TRACK_LABELS } from '../../shared/trackLabels.js';
 
-export { TRACK_LABELS } from './trackLabels.js';
+export { TRACK_LABELS } from '../../shared/trackLabels.js';
 
 const DATA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../data');
 export const ROUTE_KINDS = ['Here', 'Here + go deeper', 'Hand off', 'Guide'];

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { prepareConsoleRun } from "./consoleData";
-import { liveBody, realBody, runBody } from "./testFixtures";
+import { liveBody, mockInRealBody, realBody, runBody } from "./testFixtures";
 
 describe("Console run preparation", () => {
   test.each([
@@ -28,13 +28,26 @@ describe("Console run preparation", () => {
     expect(prepared.mode).toBe("mock");
     expect(prepared.run.hops).toBe(run.hops);
     expect(prepared.run.tokens).toBe(run.tokens);
-    run.hops.forEach((hop, i) => expect(prepared.run.hops[i]).toBe(hop));
+    run.hops.forEach((hop, i) => {
+      expect(prepared.run.hops[i]).toBe(hop);
+      expect(prepared.run.hops[i].request).toBe(hop.request);
+      expect(prepared.run.hops[i].response).toBe(hop.response);
+    });
     run.tokens.forEach((token, i) => expect(prepared.run.tokens[i]).toBe(token));
     expect(prepared.run.hops.find((h) => h.kind === "token-exchange").traceparent).toBe(run.hops[2].traceparent);
     const refusal = runBody("MA7");
     refusal.run.hops[3].verdict = "deny";
     refusal.run.hops[3].decision = { outcome: "DENY", by: "policy" };
     expect(prepareConsoleRun({ ok: true, body: refusal }).run.hops[3].decision).toBe(refusal.run.hops[3].decision);
+  });
+
+  test("Real mode with a gated Mock run stays labelled Mock, preserving its gate reason and MOCK sources", () => {
+    const response = mockInRealBody("MA4");
+    const prepared = prepareConsoleRun({ ok: true, status: 200, body: response });
+    expect(prepared.run).toBe(response.run);
+    expect(prepared.mode).toBe("mock");
+    expect(prepared.run.realGate).toBe(response.run.realGate);
+    expect(prepared.run.hops.every((hop) => hop.source === "mock" && hop.label.endsWith("[MOCK]"))).toBe(true);
   });
 
   test("full Real: the adapter preserves its recorded hops, redaction and tokens even when the mode is live", () => {

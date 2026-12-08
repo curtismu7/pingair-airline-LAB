@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MANIFEST, findUseCase } from '../src/manifest.js';
+import { MANIFEST, TRACKS, findUseCase } from '../src/manifest.js';
 import { HANDOFF, PROMPTS, ROUTE_KINDS, TRACK_LABELS, promptsFor, routeOf, validatePrompts, validateRoutes } from '../src/routes.js';
 import { runUseCase } from '../src/flow.js';
 import { loadCast, STUB_VERTICALS, VERTICALS } from '../src/cast.js';
@@ -97,6 +97,7 @@ test('healthcare and retail have their own wording for the same use cases as air
 
 test('Console prompt preparation: exact catalog text in its unique existing track-category, with all current fields preserved', () => {
   assert.equal(new Set(Object.values(TRACK_LABELS)).size, Object.keys(TRACK_LABELS).length, 'track categories are unambiguous');
+  for (const track of new Set([...Object.keys(TRACKS), ...MANIFEST.usecases.map((uc) => uc.track)])) assert.ok(TRACK_LABELS[track], `${track}: the catalog track has a label`);
   for (const [vertical, list] of Object.entries(PROMPTS.verticals)) {
     const prepared = promptsFor(vertical);
     for (const [i, prompt] of prepared.entries()) {

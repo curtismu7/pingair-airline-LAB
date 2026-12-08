@@ -135,9 +135,19 @@ test('Console preparation consumes the SAME full Real API record: hops, raw teac
     gw.state.behaviour = 'deny';
     const denied = await run(url, 'MA2', { vertical: 'banking', mode: 'live' });
     const refused = prepareConsoleRun({ ...denied, ok: denied.body.ok });
+    assert.equal(refused.run, denied.body.run);
+    assert.equal(refused.run.outcome, 'REAL_DENY');
+    assert.match(refused.run.reply.text, /Authorize denied|did not reach|not sent|Nothing was sent/i);
     assert.equal(refused.run.hops.find((h) => h.kind === 'authorize-decision').decision.outcome, 'DENY');
     assert.equal(refused.run.hops.find((h) => h.kind === 'tool-refused').source, 'real');
     assert.ok(refused.run.hops.filter((h) => h.source === 'not-run').length > 0, 'only the server records which remaining hops did not run');
+    refused.run.hops.forEach((hop, i) => {
+      assert.equal(hop, denied.body.run.hops[i]);
+      assert.equal(hop.request, denied.body.run.hops[i].request);
+      assert.equal(hop.response, denied.body.run.hops[i].response);
+    });
+    noRawTokens(refused.run, 'Console refused Real record');
+    noSecret(JSON.stringify(refused), 'Console refused Real record');
   });
 });
 
@@ -448,6 +458,10 @@ test('use-case gating: only SE mcp-server tools run Real; the rest run Mock in R
     assert.equal(r.status, 200); assert.equal(r.body.run.mode, 'mock'); assert.equal(r.body.run.realGate.real, false);
     assert.ok(r.body.run.hops.filter((h) => h.verdict !== 'skip').every((h) => h.source === 'mock' && /\[MOCK\]/.test(h.label) && /^MOCK in Real mode: (agent-to-agent|the A2A hop needs)/.test(h.note)));
     assert.equal(gw.seen.length, 0, 'a Mock use case never calls the gateway');
+    const prepared = prepareConsoleRun({ ...r, ok: r.body.ok });
+    assert.equal(prepared.run, r.body.run);
+    assert.equal(prepared.mode, 'mock', 'the mode that ran is Mock; the Real-mode gate remains recorded');
+    assert.equal(prepared.run.realGate, r.body.run.realGate);
     const list = await (await get(url, '/api/usecases?vertical=banking')).json();
     const uc1 = list.tracks.flatMap((t) => t.usecases).find((u) => u.id === 'MA1'); assert.equal(uc1.realGate.real, true);
   });

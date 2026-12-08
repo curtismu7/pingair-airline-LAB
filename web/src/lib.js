@@ -1,15 +1,6 @@
 // Labels and small pure helpers shared by the components. No colours here: state words go to data-state attributes and the stylesheet maps them to tokens.
 
-export const TRACK_LABELS = {
-  foundations: "Foundations",
-  learn: "Learn",
-  controls: "Controls",
-  hitl: "Human in the loop",
-  demo: "Demos",
-  attacks: "Attacks",
-  tools: "Tools",
-  nhi: "Federated identity (NHI)",
-};
+export { TRACK_LABELS } from "../../shared/trackLabels.js";
 
 export const NEEDS_LABELS = {
   idp: "identity provider",
