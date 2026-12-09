@@ -129,10 +129,28 @@ test('story: an edit that keeps the same timestamp still shows, and the served h
   assert.equal(b.opening.title, 'other'); assert.notEqual(b.sourceSha256, a.sourceSha256);
 });
 
+function storyScreenshots(indexFile = null) {
+  try {
+    const env = indexFile ? { ...process.env, GIT_INDEX_FILE: indexFile } : process.env;
+    return execFileSync('git', ['ls-files', '--', 'video/assets', '.data/e2e-screenshots'], { cwd: root, env, encoding: 'utf8' }).split('\n').filter(Boolean);
+  } catch { return null; } // no git here: nothing to check
+}
+
 test('story: no console screenshot is tracked in video/ (the repo is public)', () => {
-  let tracked = null;
-  try { tracked = execFileSync('git', ['ls-files', '--', 'video/assets', '*.jpg', '*.jpeg', '*.png'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean); } catch { /* no git here: nothing to check */ }
+  const tracked = storyScreenshots();
   if (tracked) assert.deepEqual(tracked, []);
+});
+
+test('story: the screenshot guard detects capture folders without treating every brand PNG as a screenshot', () => {
+  const indexFile = join(mkdtempSync(join(tmpdir(), 'story-index-')), 'index');
+  const env = { ...process.env, GIT_INDEX_FILE: indexFile };
+  const git = (args, options = {}) => execFileSync('git', args, { cwd: root, env, encoding: 'utf8', ...options }).trim();
+  git(['read-tree', 'HEAD']);
+  const blob = git(['rev-parse', 'HEAD:web/public/branding/ping-logo.png']);
+  assert.deepEqual(storyScreenshots(indexFile), [], 'brand PNGs outside a screenshot folder are ordinary assets');
+  const captures = ['video/assets/captured.png', '.data/e2e-screenshots/phone.jpg'];
+  for (const file of captures) git(['update-index', '--add', '--cacheinfo', `100644,${blob},${file}`]);
+  assert.deepEqual(storyScreenshots(indexFile), captures.sort());
 });
 
 test('story: the running server answers GET /api/captions with the wording; /api/story (the cast story) is unchanged', async () => {

@@ -4,8 +4,8 @@ import { visible } from "./safeText";
 import { USECASES } from "./testFixtures";
 
 describe("lib", () => {
-  test("the eight tracks and eight needs all have labels", () => {
-    expect(Object.keys(TRACK_LABELS)).toEqual(["foundations", "learn", "controls", "hitl", "demo", "attacks", "tools", "nhi"]);
+  test("the nine track and eight need labels cover the catalog", () => {
+    expect(Object.keys(TRACK_LABELS)).toEqual(["foundations", "learn", "controls", "a2a", "hitl", "demo", "attacks", "tools", "nhi"]);
     expect(Object.keys(NEEDS_LABELS)).toHaveLength(8);
   });
   test("every `opens` value the manifest can hold has an extra page definition (and `none` has not)", () => {

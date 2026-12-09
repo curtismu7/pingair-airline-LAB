@@ -1,5 +1,7 @@
 // Small, hand-written API answers for the web tests. The shapes match what server/src/app.js sends (the server tests pin those shapes).
 import { AIRLINE } from "./brand/airlineBrand.js";
+import { TRACK_LABELS } from "../../shared/trackLabels.js";
+import DELEGATION from "../../server/diagrams/delegation-chain.json";
 const uc = (over) => ({
   id: "MA1", track: "foundations", title: "The passenger books — MCP through one front door", buyerStory: "The passenger chat agent needs booking, baggage and loyalty tools through ONE address — the Privilege gateway.",
   pingOneSolution: "The gateway fronts aggregate MCP servers with OAuth 2.1 + PKCE via PingOne; the tool list is filtered to what this caller may use.",
@@ -22,6 +24,7 @@ export const USECASES = [
   uc({ id: "MA11", title: "The auditor asks Elasticsearch — evidence by marker", track: "demo", needs: ["gw", "privilege"], primaryTool: "get_itinerary", trigger: { type: "chip", text: "prove it in elasticsearch" } }),
 ];
 export const TRACK_ORDER = ["foundations", "controls", "a2a", "nhi", "hitl", "demo", "attacks"];
+export const PROMPTS = USECASES.map((u) => ({ uc: u.id, id: u.id, text: u.trigger.text, title: u.title, track: u.track, category: TRACK_LABELS[u.track], expectedOutcome: u.expectedOutcome, route: "Here" }));
 export const catalog = (vertical = "airlines") => ({
   schema: "meridian-air-usecases/1", vertical, pack: ["airlines", "banking", "healthcare", "retail"].includes(vertical) ? "full" : "stub", total: USECASES.length, meta: {},
   tracks: TRACK_ORDER.map((t) => { const items = USECASES.filter((u) => u.track === t); return { track: t, count: items.length, usecases: items }; }).filter((t) => t.count),
@@ -43,7 +46,7 @@ export const STORY = {
     { id: "honesty", title: "What is simulated", say: "Everything." },
   ],
 };
-const hop = (n, kind, over = {}) => ({ n, kind, label: `Hop ${n} ${kind}`, from: "browser", to: "idp", mock: true, verdict: "ok", traceparent: `00-${"a".repeat(32)}-${String(n).padStart(16, "0")}-01`, request: { method: "POST", url: "https://idp.mock.example/as" }, response: { status: 200, body: { ok: true } }, ...over });
+const hop = (n, kind, over = {}) => ({ n, kind, label: `Hop ${n} ${kind}`, title: `Hop ${n} ${kind}`, from: "browser", to: "idp", mock: true, verdict: "ok", traceparent: `00-${"a".repeat(32)}-${String(n).padStart(16, "0")}-01`, request: { method: "POST", url: "https://idp.mock.example/as" }, response: { status: 200, body: { ok: true } }, ...over });
 
 // The Story wording (GET /api/captions): the shape the shared parser returns, minimal but real.
 export const CAPTIONS = {
@@ -114,20 +117,15 @@ export const mockInRealBody = (ucId = "UC2") => runBody(ucId, { realGate: { real
 export const FULL_INFO = { real: { level: "full", label: "Real: sign-in (pi.flow), agent token, token exchange and the Agent Gateway", missing: [], redirectUri: "https://local.example/cb", origins: [] } };
 
 export const guidedBody = (ucId = "MA9") => runBody(ucId, { kind: "guided", computed: false, matchesExpected: null, outcome: "GUIDED_LEARNING", expectedOutcome: "GUIDED_LEARNING", hops: [hop(1, "guided", { from: "browser", to: "page" })], tokens: [] });
-export const DIAGRAM = {
-  names: ["delegation-chain", "gateway-refusals"],
-  diagram: {
-    name: "delegation-chain", title: "Delegation: from sign-in to a dispatched tool call", intro: "The customer signs in.",
-    groups: { people: { label: "Customer side", color: "blue" }, ping: { label: "Identity", color: "red" }, gate: { label: "Gateway", color: "dark" } },
-    nodes: [{ id: "browser", label: "Browser", kind: "people", x: 0, y: 0 }, { id: "idp", label: "Identity provider", kind: "ping", x: 0, y: 300 }, { id: "gw", label: "Agent gateway", kind: "gate", x: 500, y: 300 }],
-    edges: [],
-    steps: [
-      { from: "browser", to: "idp", label: "Mock sign-in", say: "The customer signs in as a persona.", hop: "sign-in", edge: 0 },
-      { from: "browser", to: "idp", label: "Consent", say: "The customer lets the agent act.", hop: "consent", edge: 1 },
-      { from: "idp", to: "gw", label: "Gateway check", say: "The gateway checks the token.", hop: "gateway-check", edge: 2 },
-    ],
-  },
+const DIAGRAM_CAST = { ...STORY.cast, castReadTool: "get_itinerary", castWriteTool: "issue_refund" };
+const fillCast = (text) => typeof text === "string" ? text.replace(/\{\{(\w+)\}\}/g, (_, key) => DIAGRAM_CAST[key] ?? `{{${key}}}`) : text;
+const DIAGRAM_DOCUMENT = {
+  name: DELEGATION.id, title: DELEGATION.title, intro: DELEGATION.lede, groups: DELEGATION.groups,
+  nodes: DELEGATION.nodes.map(({ id, label, group, x, y }) => ({ id, label: fillCast(label), kind: group, x, y })),
+  edges: DELEGATION.edges.map(({ source, target, label }, n) => ({ n, source, target, label: fillCast(label) })),
+  steps: DELEGATION.steps.map((step) => { const edge = DELEGATION.edges[step.edges[0]]; return { from: edge.source, to: edge.target, label: step.title, say: fillCast(step.what), hop: step.hop, edge: step.edges[0] }; }),
 };
+export const DIAGRAM = { names: ["delegation-chain", "gateway-refusals"], diagram: DIAGRAM_DOCUMENT };
 export const RUNS = { workspace: "w-test", mode: "mock", count: 0, max: 100, runs: [] };
 
 // A fetch stand-in. `state` lets a test change what the server would say (mode, live guard, run answers). Every call is recorded in `calls`.
@@ -144,6 +142,7 @@ export function mockApi(state = {}) {
     if (path === "/api/story") return query.get("vertical") === "government" ? json(501, { error: "vertical_stub" }) : json(200, STORY);
     if (path === "/api/captions") return json(200, CAPTIONS);
     if (path === "/api/usecases") return json(200, catalog(query.get("vertical") || "banking"));
+    if (path === "/api/prompts") return json(200, { vertical: query.get("vertical") || "airlines", prompts: ["airlines", "banking", "healthcare", "retail"].includes(query.get("vertical") || "airlines") ? PROMPTS : [] });
     if (path === "/api/mode" && method === "GET") return json(200, { workspace: "w-test", mode: s.mode, modes: ["mock", "live"], live: s.live, liveReason: s.live === "allowed" ? null : s.liveReason });
     if (path === "/api/mode" && method === "POST") {
       const body = JSON.parse(opts.body);
@@ -164,7 +163,10 @@ export function mockApi(state = {}) {
     if (path === "/api/runs") return json(200, { ...RUNS, count: s.runs.length, runs: s.runs });
     if (path === "/api/reset") { s.runs = []; s.mode = "mock"; s.signedIn = false; return json(200, { reset: "ok", workspace: "w-test" }); }
     if (path.startsWith("/api/run/")) {
-      if (s.runAnswer) return s.runAnswer(path.slice(9), JSON.parse(opts.body));
+      if (s.runAnswer) return Promise.resolve(s.runAnswer(path.slice(9), JSON.parse(opts.body))).then(async (response) => {
+        fn.runBodies.push(structuredClone(await response.json()));
+        return response;
+      });
       const id = decodeURIComponent(path.slice(9));
       if (JSON.parse(opts.body).vertical === "government") return json(501, { error: "vertical_stub", detail: "this vertical is a data stub: it has a name and no pack yet" });
       if (s.mode === "live" && s.full) {
@@ -186,6 +188,6 @@ export function mockApi(state = {}) {
     }
     return json(404, { error: "not_found" });
   };
-  fn.calls = calls; fn.state = s;
+  fn.calls = calls; fn.state = s; fn.runBodies = []; // test-only observation of exactly the bodies the caller supplied
   return fn;
 }

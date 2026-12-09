@@ -6,6 +6,7 @@ COPY web/package.json web/
 COPY server/package.json server/
 RUN npm ci -w web && npm cache clean --force
 COPY web web
+COPY shared/trackLabels.js shared/trackLabels.js
 RUN npm run build -w web
 
 FROM node:26-alpine
@@ -16,6 +17,7 @@ COPY web/package.json web/
 COPY server/package.json server/
 RUN npm ci --omit=dev -w server && npm cache clean --force
 COPY server/src server/src
+COPY shared/trackLabels.js shared/trackLabels.js
 COPY server/diagrams server/diagrams
 COPY data data
 COPY video/captions.md video/captions.md

@@ -3,8 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MANIFEST, findUseCase } from '../src/manifest.js';
-import { HANDOFF, PROMPTS, ROUTE_KINDS, promptsFor, routeOf, validatePrompts, validateRoutes } from '../src/routes.js';
+import { MANIFEST, TRACKS, findUseCase } from '../src/manifest.js';
+import { HANDOFF, PROMPTS, ROUTE_KINDS, TRACK_LABELS, promptsFor, routeOf, validatePrompts, validateRoutes } from '../src/routes.js';
 import { runUseCase } from '../src/flow.js';
 import { loadCast, STUB_VERTICALS, VERTICALS } from '../src/cast.js';
 import { get, withServer } from './helpers.js';
@@ -95,12 +95,26 @@ test('healthcare and retail have their own wording for the same use cases as air
   assert.match(validatePrompts(unknown).join(), /airlines: unknown use case/);
 });
 
-test('GET /api/prompts gives the vertical prompts with title, outcome and route; a stub vertical has none; a bad vertical is 400 and not echoed', async () => {
+test('Console prompt preparation: exact catalog text in its unique existing track-category, with all current fields preserved', () => {
+  assert.equal(new Set(Object.values(TRACK_LABELS)).size, Object.keys(TRACK_LABELS).length, 'track categories are unambiguous');
+  for (const track of new Set([...Object.keys(TRACKS), ...MANIFEST.usecases.map((uc) => uc.track)])) assert.ok(TRACK_LABELS[track], `${track}: the catalog track has a label`);
+  for (const [vertical, list] of Object.entries(PROMPTS.verticals)) {
+    const prepared = promptsFor(vertical);
+    for (const [i, prompt] of prepared.entries()) {
+      assert.equal(prompt.text, list[i].text);
+      assert.equal(prompt.id, prompt.uc);
+      assert.equal(prompt.category, TRACK_LABELS[prompt.track]);
+      assert.ok(prompt.category, `${prompt.uc}: category comes from the existing track labels`);
+    }
+  }
+});
+
+test('GET /api/prompts gives the vertical prompts with title, outcome, route and Console category; a stub vertical has none; a bad vertical is 400 and not echoed', async () => {
   await withServer(async (url) => {
     const r = await get(url, '/api/prompts?vertical=healthcare'); const j = await r.json();
     assert.equal(r.status, 200); assert.equal(j.pack, 'full'); assert.equal(j.prompts.length, PROMPTS.verticals.healthcare.length);
     assert.deepEqual(j.prompts[0], promptsFor('healthcare')[0]);
-    assert.deepEqual(Object.keys(j.prompts[0]).sort(), ['expectedOutcome', 'route', 'text', 'title', 'track', 'uc']);
+    assert.deepEqual(Object.keys(j.prompts[0]).sort(), ['category', 'expectedOutcome', 'id', 'route', 'text', 'title', 'track', 'uc']);
     assert.equal((await (await get(url, '/api/prompts')).json()).vertical, 'airlines');
     const stub = Object.keys(STUB_VERTICALS)[0];
     const s = await (await get(url, `/api/prompts?vertical=${stub}`)).json();

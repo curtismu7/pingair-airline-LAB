@@ -65,7 +65,7 @@ describe("header, Real-or-mock modal and side nav", () => {
     await waitFor(() => expect(screen.getByTestId("mode").textContent).toMatch(/Mode: /));
     await waitFor(() => expect(screen.getByTestId("mode-modal").getAttribute("data-mode")).toBe("mock"));
     fireEvent.click(screen.getByTestId("mode-modal-ok"));
-    await u.selectOptions(screen.getByTestId("mode-select"), "real");
+    await u.click(screen.getByTestId("mode-real"));
     await waitFor(() => expect(screen.getByTestId("mode-modal").getAttribute("data-mode")).toBe("real"));
     expect(screen.getByTestId("mode-modal").textContent).toMatch(/REAL/);
     expect(screen.getByTestId("mode-modal").textContent).toContain(MODE_LINES.realFull);
@@ -99,12 +99,12 @@ describe("header, Real-or-mock modal and side nav", () => {
   test("header: app name, Mock | Live toggle, mode chip, workspace id, theme picker, Reset, Presenter", async () => {
     await boot();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(`${AIRLINE.name} — Privilege in One Demo`);
-    expect(screen.getByTestId("mode-select").value).toBe("mock");
+    expect(screen.getByTestId("mode-mock").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByTestId("mode").textContent).toMatch(/Mode: mock/);
     expect(screen.getByTestId("workspace").textContent).toMatch(/^Workspace: w-[0-9a-f]{16}$/);
-    expect(screen.getByTestId("theme-select").value).toBe("auto");
+    expect(screen.getByTestId("view-menu").getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByTestId("reset")).toBeTruthy();
-    expect(screen.getByTestId("presenter").textContent).toBe("Presenter (P)");
+    expect(screen.getByTestId("presenter").textContent).toBe("Present");
   });
 
   test("the side nav holds only the agent's own areas by default, and every API call carries the workspace id", async () => {
@@ -375,7 +375,7 @@ describe("mode toggle", () => {
     const u = userEvent.setup();
     await u.click(screen.getByTestId("nav-agent"));
     await screen.findByTestId("uc-MA1");
-    await waitFor(() => expect(screen.getByTestId("mode-select").querySelector('option[value="real"]').disabled).toBe(true));
+    await waitFor(() => expect(screen.getByTestId("mode-real").getAttribute("aria-disabled")).toBe("true"));
   };
   const modePosts = () => api.calls.filter((c) => c.path === "/api/mode" && c.method === "POST");
 
@@ -383,16 +383,17 @@ describe("mode toggle", () => {
     await bootHosted();
     const u = userEvent.setup();
     fireEvent.click(screen.getByTestId("mode-modal-ok")); // the Real-or-mock modal is itself a dialog: close it so the "no dialog opened" check below is about the sign-in dialog
-    const real = screen.getByTestId("mode-select").querySelector('option[value="real"]');
-    expect(real.disabled).toBe(true);
+    const real = screen.getByTestId("mode-real");
+    expect(real.getAttribute("aria-disabled")).toBe("true");
     const note = screen.getByTestId("real-hosted-note");
     expect(note.textContent).toBe(NOTE);
-    await u.click(screen.getByTestId("mode-select"));
-    fireEvent.change(screen.getByTestId("mode-select"), { target: { value: "real" } }); // a disabled option sends nothing
+    await u.click(real);
+    real.focus();
+    await u.keyboard("{Enter}"); // the guarded mode button sends nothing
     expect(modePosts()).toHaveLength(0);
     expect(screen.queryByTestId("mode-msg")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByTestId("mode-select").value).toBe("mock");
+    expect(screen.getByTestId("mode-mock").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByTestId("mode").textContent).toMatch(/Mode: mock/);
   });
 
@@ -413,10 +414,10 @@ describe("mode toggle", () => {
   test("local, Real configured: Real is enabled, no note, asks the server with POST /api/mode source real", async () => {
     await boot({ live: "allowed" });
     const u = userEvent.setup();
-    const real = screen.getByTestId("mode-select").querySelector('option[value="real"]');
-    expect(real.disabled).toBe(false);
+    const real = screen.getByTestId("mode-real");
+    expect(real.getAttribute("aria-disabled")).not.toBe("true");
     expect(screen.queryByTestId("real-hosted-note")).toBeNull();
-    await u.selectOptions(screen.getByTestId("mode-select"), "real");
+    await u.click(screen.getByTestId("mode-real"));
     await screen.findByTestId("mode-msg");
     expect(modePosts().map((c) => c.body)).toEqual([{ source: "real" }]);
   });
@@ -424,20 +425,20 @@ describe("mode toggle", () => {
   test("Real not configured: the Real button is disabled, its tooltip is the server's how-to (what to fill in), a click asks nothing and the page stays in Mock", async () => {
     await boot();
     const u = userEvent.setup();
-    const real = screen.getByTestId("mode-select").querySelector('option[value="real"]');
-    await waitFor(() => expect(real.disabled).toBe(true));
-    expect(screen.getByTestId("mode-select").querySelector('option[value="real"]').getAttribute("title")).toMatch(/^Real is not configured: fill PINGONE_ENVIRONMENT_ID, PINGONE_CLIENT_ID, PINGONE_CLIENT_SECRET in this app's \.env/);
-    await u.selectOptions(screen.getByTestId("mode-select"), "mock");
+    const real = screen.getByTestId("mode-real");
+    await waitFor(() => expect(real.getAttribute("aria-disabled")).toBe("true"));
+    expect(real.getAttribute("title")).toMatch(/^Real is not configured: fill PINGONE_ENVIRONMENT_ID, PINGONE_CLIENT_ID, PINGONE_CLIENT_SECRET in this app's \.env/);
+    await u.click(screen.getByTestId("mode-mock"));
     expect(modePosts()).toHaveLength(0);
     expect(screen.queryByTestId("mode-msg")).toBeNull();
-    expect(screen.getByTestId("mode-select").value).toBe("mock");
+    expect(screen.getByTestId("mode-mock").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByTestId("mode").textContent).toMatch(/Mode: mock/);
   });
 
   test("when the guards hold, Live is selected, the modal and chip say live, and a run shows real hops, a masked token and the steps it did not run", async () => {
     await boot({ live: "allowed" });
     const u = userEvent.setup();
-    await u.selectOptions(screen.getByTestId("mode-select"), "real");
+    await u.click(screen.getByTestId("mode-real"));
     await waitFor(() => expect(screen.getByTestId("mode").textContent).toMatch(/Mode: live/));
     expect(screen.getByTestId("mode").textContent).toMatch(/identity provider only/);
     await waitFor(() => expect(screen.getByTestId("mode-modal").getAttribute("data-mode")).toBe("real"));
@@ -462,7 +463,7 @@ describe("mode toggle", () => {
     expect(screen.getByTestId("run-announce").textContent).toBe("MA1 finished: LIVE_OK, live, identity provider only.");
     await u.click(screen.getByTestId("nav-runs"));
     expect(screen.getByTestId("history-row").textContent).toMatch(/n\/a \(live\).*LIVE_OK.*live, identity provider only/);
-    await u.selectOptions(screen.getByTestId("mode-select"), "mock");
+    await u.click(screen.getByTestId("mode-mock"));
     await waitFor(() => expect(screen.getByTestId("mode").textContent).toMatch(/Mode: mock/));
   });
 
@@ -473,7 +474,7 @@ describe("mode toggle", () => {
     await runIt(u);
     expect(screen.getByTestId("outcome").textContent).toBe("PERMIT");
     const tabsAfterMock = within(screen.getByTestId("nav")).getAllByRole("tab").length;
-    await u.selectOptions(screen.getByTestId("mode-select"), "real");
+    await u.click(screen.getByTestId("mode-real"));
     await waitFor(() => expect(screen.getByTestId("mode").textContent).toMatch(/Mode: live/));
     expect(screen.queryByTestId("result")).toBeNull();
     await runIt(u);
@@ -488,7 +489,7 @@ describe("mode toggle", () => {
   test("a live run the lab cannot make says why in the server's words (not set up: 503)", async () => {
     await boot({ live: "allowed", liveConfigured: false });
     const u = userEvent.setup();
-    await u.selectOptions(screen.getByTestId("mode-select"), "real");
+    await u.click(screen.getByTestId("mode-real"));
     await waitFor(() => expect(screen.getByTestId("mode").textContent).toMatch(/Mode: live/));
     await u.click(screen.getByTestId("uc-MA1"));
     await runIt(u);
@@ -502,14 +503,15 @@ describe("theme, presenter, reset", () => {
   test("the theme picker only sets data-theme on the root, and remembers the choice", async () => {
     await boot();
     const u = userEvent.setup();
-    await u.selectOptions(screen.getByTestId("theme-select"), "dark");
+    await u.click(screen.getByTestId("view-menu"));
+    await u.click(screen.getByTestId("view-theme-dark"));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     expect(window.localStorage.getItem("cal.theme")).toBe("dark");
-    await u.selectOptions(screen.getByTestId("theme-select"), "light");
+    await u.click(screen.getByTestId("view-theme-light"));
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-    await u.selectOptions(screen.getByTestId("theme-select"), "auto");
+    await u.click(screen.getByTestId("view-theme-auto"));
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
-    expect(screen.getByTestId("theme-select").value).toBe("auto");
+    expect(screen.getByTestId("view-theme-auto").getAttribute("aria-pressed")).toBe("true");
   });
 
   test("a saved theme is applied on load", async () => {
@@ -696,6 +698,7 @@ describe("fix pass 2026-11-01", () => {
   test("when the API is unreachable the page says so: unknown mode, no loading text, and no modal", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
     render(<App />);
+    fireEvent.click(screen.getByTestId("nav-agent")); // the original load-error presentation lives in Details
     await screen.findByRole("alert");
     expect(screen.getByRole("alert").textContent).toMatch(/Could not load the lab \(Failed to fetch\)/);
     await waitFor(() => expect(screen.getByTestId("mode").textContent).toMatch(/Mode: unknown \(server did not answer\)/));
@@ -707,7 +710,7 @@ describe("fix pass 2026-11-01", () => {
     expect(screen.getByTestId("catalog-failed")).toBeTruthy();
     expect(screen.queryByText(/Loading the use cases/)).toBeNull();
     expect(screen.queryByTestId("mode-modal")).toBeNull();
-    expect(screen.getByTestId("mode-select").value).toBe("mock");
+    expect(screen.getByTestId("mode-mock").getAttribute("aria-pressed")).toBe("true");
   });
 
   test("a dead server on Run says no answer, never 'HTTP 0' or 'Refused'", async () => {
@@ -724,11 +727,11 @@ describe("fix pass 2026-11-01", () => {
   test("Reset asks the server for the mode again: a Live-selected page goes back to Mock (W15)", async () => {
     await boot({ live: "allowed" });
     const u = userEvent.setup();
-    await u.selectOptions(screen.getByTestId("mode-select"), "real");
+    await u.click(screen.getByTestId("mode-real"));
     await waitFor(() => expect(screen.getByTestId("mode").textContent).toMatch(/Mode: live/));
     await u.click(screen.getByTestId("reset"));
     await waitFor(() => expect(screen.getByTestId("mode").textContent).toMatch(/Mode: mock/));
-    expect(screen.getByTestId("mode-select").value).toBe("mock");
+    expect(screen.getByTestId("mode-mock").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByTestId("mode").textContent).toMatch(/Mode: mock/);
   });
 

@@ -136,6 +136,10 @@ Everything in Mock — and Mock is the only mode this repo runs out of the box.
 2. **Port in use.** See the ports section above.
 3. **The browser console shows 4xx.** Deliberate refusals keep their honest status codes (403, 404, 409, 429, 501).
 
+## Notices
+
+The vendored flow diagram uses [elkjs](https://www.eclipse.org/elk/), which is licensed under the Eclipse Public License 2.0 (EPL-2.0). Its unmodified package remains available from the [`elkjs` npm package](https://www.npmjs.com/package/elkjs); see `web/node_modules/elkjs/LICENSE.md` after `npm ci` for the license text.
+
 ## Ownership
 
 Owner: the Ping demo-lab owner. Licence: MIT (see `LICENSE`). This lab is a fork of customer-agent-LAB with the catalog replaced by the 11 airline scenes (see CHANGELOG).

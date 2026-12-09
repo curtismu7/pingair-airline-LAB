@@ -19,6 +19,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+
+// Mirror TopologyView's disclosed short Console captions without importing JSX into this plain Node driver.
+const captionOf = (hop) => ({ prompt: 'Ask', 'poppy-discovery': 'Discover', par: 'Push', 'redirect-sign-in': 'Sign in', 'code-exchange': 'Token', 'poppy-session-call': 'Signed call', 'agent-reply': 'Answer' }[hop.kind] || hop.title);
 import { AGENT_CLIENT_SECRET, CLIENT_SECRET, DEMO_PASSWORD, DEMO_USERNAME, FAKE_TOKEN, USER_CLIENT_SECRET, fullSettingsFor, settingsFor, startFakePingOne } from '../server/test/fakePingone.js';
 import { REAL_KEYS } from '../server/src/settings.js';
 import { startFakeGateway } from '../server/test/fakeGateway.js';
@@ -69,7 +72,7 @@ try {
   check((await runtimeOf(base)) === 'offline', 'health: the mock instance reports runtime offline');
 
   browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM || undefined });
-  const VIEWPORTS = [[1280, 900, 'desktop'], [375, 800, 'phone']];
+  const VIEWPORTS = [[1600, 900, 'desktop'], [375, 800, 'phone']];
 
   // A page with the watchers every block needs: requests to another origin, page errors, console errors (the deliberate 403/409/501 refusals excepted).
   // The Real-or-mock modal covers the page on a fresh session, so a context starts with it dismissed for both modes unless the block tests the modal itself.
@@ -82,16 +85,76 @@ try {
     page.on('pageerror', (e) => seen.errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/status of (403|409|501)/.test(m.text())) seen.errors.push(m.text()); });
     await page.goto(`${origin}/`);
-    await page.getByTestId('mode-select').waitFor();
+    await page.getByTestId('mode-real').waitFor({ state: 'attached' });
     return { ctx, page, seen, t: (id) => page.getByTestId(id), overflow: () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) };
   }
   // The chat's "what to type" prompt picker runs one scene; its answer lands in the conversation as a new turn (counted, so a reload or an earlier run cannot confuse it).
   const say = async (t, page, id) => {
     const before = await page.getByTestId('turn-answer').count();
+    const answer = page.waitForResponse((r) => r.url() === `${new URL(page.url()).origin}/api/run/${id}` && r.request().method() === 'POST', { timeout: 30000 });
     await t('wtt-select').selectOption(id);
+    const body = await (await answer).json();
     await page.waitForFunction((n) => document.querySelectorAll('[data-testid="turn-answer"]').length > n, before, { timeout: 30000 });
+    return body;
   };
   const lastAnswer = (page) => page.getByTestId('turn-answer').last().innerText();
+  const topologyOf = (page) => page.locator('[data-testid="console-diagram-canvas"] .react-flow__edge');
+  const passportsOf = (passport) => passport.locator('[data-testid="dk-passport-sent"], [data-testid="dk-passport-received"]');
+  const inspectRunTopology = async (page, tag, body, label) => {
+    const run = body?.run;
+    check(Array.isArray(run?.hops), `${tag}: ${label} captured the actual run record`);
+    if (!Array.isArray(run?.hops)) return;
+    await page.waitForFunction(() => ['complete', 'refused', 'held'].includes(document.querySelector('[data-testid="console-progress-status"]')?.getAttribute('data-state')), null, { timeout: 30000 });
+    const hops = run.hops.filter((h) => h.verdict !== 'skip' && h.from && h.to && h.from !== h.to);
+    const edges = topologyOf(page);
+    await page.waitForFunction((n) => document.querySelectorAll('[data-testid="console-diagram-canvas"] .react-flow__edge[data-id^="h"]').length === n, hops.length);
+    const pairs = await edges.evaluateAll((all) => all.map((edge) => {
+      const [, source, target] = /^Edge from (.*?) to (.*?)$/.exec(edge.getAttribute('aria-label'));
+      return { id: edge.getAttribute('data-id'), source, target };
+    }));
+    const expectedPairs = hops.map((h) => ({ id: `h${h.n}`, source: h.from, target: h.to }));
+    check(JSON.stringify(pairs) === JSON.stringify(expectedPairs), `${tag}: ${label} draws one numbered edge per non-skipped hop, in run order`);
+    const expectedCaptions = hops.map((h) => ({ id: `h${h.n}`, text: captionOf(h) }));
+    await page.waitForFunction((expected) => {
+      const actual = [...document.querySelectorAll('[data-testid="console-diagram-canvas"] [data-testid^="dk-label-h"]')].map((label) => ({ id: label.dataset.testid.slice(9), text: label.textContent }));
+      return JSON.stringify(actual) === JSON.stringify(expected);
+    }, expectedCaptions, { timeout: 10000 }).catch(() => {});
+    const routes = await page.locator('[data-testid="console-diagram-canvas"] [data-testid^="dk-label-h"]').evaluateAll((all) => all.map((label) => ({ id: label.dataset.testid.slice(9), text: label.textContent })));
+    check(JSON.stringify(routes) === JSON.stringify(expectedCaptions), `${tag}: ${label} shows only the actual run's numbered route captions${JSON.stringify(routes) === JSON.stringify(expectedCaptions) ? '' : ` (expected ${JSON.stringify(expectedCaptions)}; got ${JSON.stringify(routes)})`}`);
+    const ids = await page.locator('[data-testid="console-diagram-canvas"] [data-testid^="tp-node-"]').evaluateAll((all) => all.map((n) => n.getAttribute('data-testid').slice(8)));
+    const reached = [...new Set(hops.flatMap((h) => [h.from, h.to]))];
+    check(reached.every((id) => ids.includes(id)), `${tag}: ${label} includes every actual hop actor (${reached.join(', ')})`);
+    const states = await page.locator(`[data-testid="tp-node-${reached[0]}"]`).getAttribute('data-state');
+    check(states !== 'idle', `${tag}: ${label} marks an actor the run actually reached`);
+    const refusal = hops.find((h) => h.verdict === 'deny' || h.verdict === 'error');
+    if (refusal) {
+      const refusedAt = refusal.from === refusal.to ? refusal.from : refusal.to;
+      check((await page.getByTestId(`tp-node-${refusedAt}`).getAttribute('data-state')) === 'deny', `${tag}: ${label} marks the actual refused actor ${refusedAt} at hop ${refusal.n}`);
+    }
+    if (reached.includes('mcp') && !reached.includes('authorize')) check((await page.getByTestId('tp-node-authorize').getAttribute('data-state')) === 'idle', `${tag}: ${label} leaves the neutral, unreached Authorize actor idle`);
+    const proof = hops.find((h) => h.to === 'mcp') || hops.find((h) => h.kind === 'api-call') || hops.find((h) => h.kind === 'token-exchange') || hops[0];
+    if (proof) {
+      const destination = page.getByTestId(`tp-node-${proof.to}`);
+      await destination.locator('button').click();
+      const passport = page.getByTestId(`dk-passport-${proof.to}`);
+      await passport.waitFor();
+      const calls = passportsOf(passport).locator('button');
+      check((await calls.allTextContents()).some((text) => text.includes(proof.title)), `${tag}: ${label} opens passport evidence for actual hop ${proof.n} (${proof.kind}) at ${proof.to}`);
+      await page.getByTestId('dk-passport-close').click();
+    }
+    await page.getByTestId('console-diagram-canvas').screenshot({ path: path.join(shots, `${tag}-${label}-run-topology.png`) });
+  };
+  const openMenu = async (t) => { await t('menu-button').click(); await t('menu-sheet').waitFor(); };
+  const visibleControl = async (t, id) => {
+    if (await t(id).isVisible()) return t(id);
+    await openMenu(t);
+    return t(`sheet-${id}`);
+  };
+  const chooseMode = async (t, page, value) => {
+    const button = await visibleControl(t, `mode-${value}`);
+    await button.click();
+    await page.waitForFunction((mode) => document.querySelector('[data-testid="mode"]').textContent.includes(`Mode: ${mode}`), value === 'real' ? 'live' : value);
+  };
 
   // ---- The mock instance: Chat, Agent detail (collapsed sidebar, evidence tabs), run history, diagram, talk track --------------------------------------------
   for (const [width, height, name] of VIEWPORTS) {
@@ -110,24 +173,35 @@ try {
       check((await t('mode').innerText()).includes('Mode: mock'), `${tag}: the header shows Mode: mock`);
       check(/^Workspace: w-[0-9a-f]{16}$/.test(await t('workspace').innerText()), `${tag}: the header shows the workspace id`);
       check((await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) === null, `${tag}: Auto theme sets no data-theme`);
-      check((await t('mode-real').evaluate((o) => o.disabled)) === true, `${tag}: Real is disabled (no PingOne settings): the missing settings alone say so`);
+      check((await t('mode-real').getAttribute('aria-disabled')) === 'true', `${tag}: Real is disabled (no PingOne settings): the missing settings alone say so`);
+      check(await t('composer-input').isVisible(), `${tag}: the lab opens on the shared Console composer`);
+      await page.getByText('Identity provider (mock)', { exact: true }).waitFor();
+      check((await page.locator('[data-testid="console-diagram-canvas"] .react-flow__node').count()) === 6, `${tag}: the named delegation graph supplies six neutral actors before a run`);
+      check((await t('console-empty-run').count()) === 1 && (await t('tokens-empty').count()) === 1 && (await page.locator('[data-testid^="console-trace-"]').count()) === 0, `${tag}: the zero-hop graph comes with the empty-run note and no invented trace or token`);
+      check((await page.getByText('Personal agent', { exact: true }).count()) === 0 && (await page.getByText('Company API', { exact: true }).count()) === 0, `${tag}: PingAir does not opt into the Poppy-only actor layout`);
+      await page.screenshot({ path: path.join(shots, `${tag}-console.png`), fullPage: false });
+      await t('console-diagram-canvas').screenshot({ path: path.join(shots, `${tag}-diagram.png`) });
       check((await overflow()) <= 0, `${tag}: the Chat page does not scroll sideways (${await overflow()} px)`);
 
-      // Run MA1: the answer lands in the conversation with its verdict.
-      await say(t, page, 'MA1');
+      // Run MA1: the answer and its actual API record land together; the neutral cast is joined to every real hop and passport.
+      const permitBody = await say(t, page, 'MA1');
       check((await lastAnswer(page)).includes('PERMIT'), `${tag}: MA1 answers PERMIT in the chat`);
       check((await t('turn-evidence').count()) >= 1, `${tag}: the answer links to its evidence`);
+      await inspectRunTopology(page, tag, permitBody, 'permit');
+      const refusedBody = await say(t, page, 'MA3');
+      check((await lastAnswer(page)).includes('DENY'), `${tag}: MA3 (the nightly batch) is denied by the rate limit`);
+      await inspectRunTopology(page, tag, refusedBody, 'refusal');
 
       // Agent detail: the setup sidebar (the shared Rail) opens COLLAPSED, expands on a click, and the choice is remembered.
       await t('nav-agent').click(); await t('evidence-count').waitFor();
-      check((await t('evidence-count').innerText()).startsWith('MA1 · 16 hops'), `${tag}: the evidence column names the run (${(await t('evidence-count').innerText()).slice(0, 40)})`);
+      check((await t('evidence-count').innerText()).startsWith('MA3 · 12 hops'), `${tag}: the evidence column names the latest run (${(await t('evidence-count').innerText()).slice(0, 40)})`);
       check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'false', `${tag}: the setup sidebar is collapsed by default`);
       check((await t('uc-MA1').count()) === 1 && !(await t('uc-MA1').isVisible()), `${tag}: collapsed, its picker is not on screen`);
       check((await t('sidebar-toggle').count()) === 0, `${tag}: the old sidebar button is gone`);
       await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').click();
       check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'true' && await t('uc-MA1').isVisible(), `${tag}: a click expands it and the scenes are listed`);
       check((await page.evaluate(() => localStorage.getItem('ma.setup'))) === '0', `${tag}: the choice is remembered (ma.setup = 0)`);
-      await page.reload(); await t('mode-select').waitFor(); await t('nav-agent').click(); await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').waitFor();
+      await page.reload(); await t('mode-real').waitFor(); await t('nav-agent').click(); await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').waitFor();
       check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'true', `${tag}: an explicit expand survives a reload`);
       await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').click();
       check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'false' && (await page.evaluate(() => localStorage.getItem('ma.setup'))) === '1', `${tag}: and collapsing is remembered too`);
@@ -138,10 +212,10 @@ try {
       check(await t('cp-rail').isVisible(), `${tag}: and opens again`);
       check((await overflow()) <= 0, `${tag}: Agent detail does not scroll sideways (${await overflow()} px)`);
 
-      // The evidence column: Sequence (no tile strip, no progress bar; the boxes on the diagram open the actor card) and Movie reel (frame -> step detail).
+      // The retained Details view supplies the current shared Sequence and Movie reel (actor details, frame -> step detail).
       if (!(await t('evidence-count').innerText()).startsWith('MA1')) await say(t, page, 'MA1');   // the reload cleared the workspace's view
       await t('evtab-sequence').click(); await t('sequence-view').waitFor();
-      check((await page.locator('.sq-actors, .sq-prog').count()) === 0, `${tag}: the Sequence view has no actor-tile strip and no progress bar`);
+      check(await page.locator('.sq-actors').isVisible() && await page.locator('.sq-prog').isVisible(), `${tag}: the retained Details Sequence shows its actor tiles and progress`);
       await t('actor-gateway').click();
       check(await t('actor-card').isVisible(), `${tag}: the Gateway box on the diagram opens its actor card`);
       await page.keyboard.press('Escape');
@@ -151,9 +225,7 @@ try {
       check((await t('sdp-narrative').innerText()).trim().length > 10, `${tag}: a frame opens its step detail with what happened`);
       if (await t('sdp-notice').count()) check((await t('sdp-notice').textContent()).trim().startsWith('Look at'), `${tag}: the step detail points at the key fact ("Look at ...")`);
 
-      // A refused scene, then the other pages.
-      await t('nav-chat').click(); await say(t, page, 'MA3');
-      check((await lastAnswer(page)).includes('DENY'), `${tag}: MA3 (the nightly batch) is denied by the rate limit`);
+      // The other pages, after the two Console runs and their evidence were already checked.
       await t('nav-runs').click(); await t('history').waitFor();
       check((await t('history-row').count()) >= 2, `${tag}: run history lists the runs (${await t('history-row').count()})`);
       await t('nav-diagram').click(); await page.locator('.react-flow__node').first().waitFor();
@@ -167,7 +239,7 @@ try {
     }
   }
 
-  // ---- The hosted build: Real is disabled with a note (a click makes no /api/mode request, no error, the page stays Mock) -------------------------------------
+  // ---- The hosted build: Real is disabled with a note (keyboard activation makes no /api/mode request, no error, the page stays Mock) --------------------
   for (const [width, height, name] of VIEWPORTS) {
     for (const scheme of ['light', 'dark']) {
       const tag = `hosted-${name}-${scheme}`;
@@ -175,15 +247,15 @@ try {
       const modeCalls = []; let watch = false;
       page.on('request', (r) => { if (watch && new URL(r.url()).pathname === '/api/mode') modeCalls.push(`${r.method()} ${r.url()}`); });
       await t('wtt-select').waitFor();
-      await page.waitForFunction(() => document.querySelector('[data-testid="mode-real"]')?.disabled === true);
+      await page.waitForFunction(() => document.querySelector('[data-testid="mode-real"]')?.getAttribute('aria-disabled') === 'true');
       await page.waitForFunction(() => document.querySelector('[data-testid="mode-modal"]')?.textContent.includes('Hosted and simulated'), null, { timeout: 60000 }).catch(() => {});
       check((await t('mode-modal').getAttribute('data-mode')) === 'mock' && (await t('mode-modal').innerText()).includes('Hosted and simulated') && (await t('banner').count()) === 0, `${tag}: the modal says MOCK, hosted and simulated, and the page has no banner`);
       await t('mode-modal-ok').click();
       check(await t('real-hosted-note').isVisible() && (await t('real-hosted-note').innerText()) === 'Mock only on the hosted copy. Run the lab locally for Real.', `${tag}: the note beside Real is shown`);
       watch = true;
-      await t('mode-select').selectOption('real').catch(() => {});
-      check((await t('mode-select').inputValue()) === 'mock', `${tag}: selecting Real is refused and the select stays on mock`);
-      check(modeCalls.length === 0, `${tag}: selecting Real made no /api/mode request (${modeCalls.join(' | ')})`);
+      await t('mode-real').focus(); await page.keyboard.press('Enter');
+      check((await t('mode-mock').getAttribute('aria-pressed')) === 'true' && (await t('mode-real').getAttribute('aria-pressed')) === 'false', `${tag}: the disabled Real button refuses keyboard activation and Mock stays selected`);
+      check(modeCalls.length === 0, `${tag}: keyboard activation of disabled Real made no /api/mode request (${modeCalls.join(' | ')})`);
       check((await t('mode-msg').count()) === 0 && (await t('mode').innerText()).includes('Mode: mock'), `${tag}: no error shown and the page stays Mock`);
       check((await overflow()) <= 0, `${tag}: the shell bar with the note fits the ${width}px viewport`);
       check(seen.external.length === 0, `${tag}: the browser made no request to another origin (${seen.external.length})`);
@@ -193,30 +265,39 @@ try {
   }
 
   // ---- Full Real against the fakes: sign in through the modal (pi.flow), a Real run, a gateway DENY, then Mock ------------------------------------------------
-  for (const [width, height, name, scheme] of [[1280, 900, 'desktop', 'light'], [375, 800, 'phone', 'dark']]) {
+  for (const [width, height, name] of VIEWPORTS) for (const scheme of ['light', 'dark']) {
     const tag = `full-${name}-${scheme}`;
     fullGw.seen.length = 0; fullP1.seen.length = 0; fullGw.state.behaviour = 'ok';
     const { ctx, page, seen, t, overflow } = await open(fullBase, { width, height, scheme });
-    await page.waitForFunction(() => document.querySelector('[data-testid="mode-real"]')?.disabled === false);
-    await t('mode-select').selectOption('real');
+    await page.waitForFunction(() => document.querySelector('[data-testid="mode-real"]')?.getAttribute('aria-disabled') !== 'true');
+    await chooseMode(t, page, 'real');
     await page.waitForFunction(() => document.querySelector('[data-testid="mode"]').textContent.includes('real: sign-in, token exchange, Agent Gateway'));
-    check(await t('sign-in').isVisible(), `${tag}: Real shows the Sign in button`);
-    await t('sign-in').click(); await t('signin-dialog').waitFor();
+    const signIn = await visibleControl(t, 'sign-in');
+    check(await signIn.isVisible(), `${tag}: Real shows the Sign in button (the phone Menu when the row is compact)`);
+    await signIn.click(); await t('signin-dialog').waitFor();
     check((await t('signin-username').inputValue()) === DEMO_USERNAME && (await t('signin-username').getAttribute('readonly')) !== null, `${tag}: the Sign in modal has the username filled in, read-only`);
     check((await t('signin-password').getAttribute('type')) === 'password', `${tag}: the password field is a password field`);
     await t('signin-password').fill(DEMO_PASSWORD); await t('signin-submit').click();
     await page.getByText('Signed in', { exact: false }).first().waitFor({ timeout: 30000 });
-    // The shared top menu centres the signed-in slot on the bar's top line; the nav tabs live there too, so nothing may overlap them.
-    const overlap = await page.evaluate(() => {
-      const slot = document.querySelector('.top-menu__signin-slot').getBoundingClientRect();
-      return [...document.querySelectorAll('[data-testid="nav"] button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && r.left < slot.right && r.right > slot.left && r.top < slot.bottom && r.bottom > slot.top; }).map((b) => b.textContent.trim());
+    await t('signin-dialog').waitFor({ state: 'detached' });
+    await t('who').waitFor({ state: 'attached' });
+    let identity = t('who');
+    if (!(await identity.isVisible())) { await openMenu(t); identity = t('sheet-sign-out'); }
+    await identity.waitFor({ state: 'visible' });
+    check(await identity.isVisible(), `${tag}: the signed-in identity has a visible account action (${await identity.innerText()})`);
+    // Measure the actual account action, never a hidden desktop control's empty rectangle.
+    const overlap = await identity.evaluate((identity) => {
+      const slot = identity.getBoundingClientRect();
+      const nav = [...document.querySelectorAll('[data-testid="nav"] button, [data-testid^="sheet-nav-"]')].filter((b) => b.getBoundingClientRect().width && b.offsetWidth);
+      return nav.filter((b) => { const r = b.getBoundingClientRect(); return r.left < slot.right && r.right > slot.left && r.top < slot.bottom && r.bottom > slot.top; }).map((b) => b.textContent.trim());
     });
-    check(overlap.length === 0, `${tag}: the signed-in status does not sit on top of the nav tabs (${overlap.join(', ') || 'none'})`);
+    check(overlap.length === 0, `${tag}: the signed-in identity does not sit on top of the navigation (${overlap.join(', ') || 'none'})`);
     await page.screenshot({ path: path.join(shots, `${tag}-header.png`), clip: { x: 0, y: 0, width, height: Math.min(260, height) } });
     check(fullP1.seen.some((c) => /authorize|flows/.test(c.url)) && fullP1.seen.some((c) => c.url.endsWith('/as/token')), `${tag}: the fake PingOne saw the pi.flow sign-in and the token call`);
 
-    await say(t, page, 'MA2');
+    const realBody = await say(t, page, 'MA2');
     check(/REAL/.test(await lastAnswer(page)), `${tag}: MA2 answers from a Real run (the verdict says REAL)`);
+    await inspectRunTopology(page, tag, realBody, 'real-permit');
     check(fullGw.seen.some((c) => c.rpc?.method === 'initialize') && fullGw.seen.some((c) => c.rpc?.method === 'tools/call'), `${tag}: the fake gateway saw initialize and tools/call`);
     await t('nav-agent').click(); await t('evidence-count').waitFor();
     const count = await t('evidence-count').innerText();
@@ -233,13 +314,15 @@ try {
     if (tag === 'full-desktop-light') await page.screenshot({ path: path.join(shots, `${tag}.png`), fullPage: false });
 
     // The gateway DENIES the tool call: the chat says so and the evidence shows the refusal.
+    if (await t('extra-view-switch').isVisible()) await t('extra-view-switch').click();
+    else { await openMenu(t); await t('extra-view-switch-sheet').click(); }
     fullGw.state.behaviour = 'deny';
-    await t('nav-chat').click(); await say(t, page, 'MA2');
+    const realRefusal = await say(t, page, 'MA2');
     check(/DENY|denied/i.test(await lastAnswer(page)), `${tag}: a gateway DENY is shown in the chat`);
+    await inspectRunTopology(page, tag, realRefusal, 'real-refusal');
 
     // Back to Mock without a restart.
-    await t('mode-select').selectOption('mock');
-    await page.waitForFunction(() => document.querySelector('[data-testid="mode"]').textContent.includes('Mode: mock'));
+    await chooseMode(t, page, 'mock');
     const gwBefore = fullGw.seen.length;
     await t('nav-chat').click(); await say(t, page, 'MA1');
     check((await t('mode').innerText()).includes('Mode: mock') && (await t('banner').count()) === 0 && fullGw.seen.length === gwBefore, `${tag}: back in Mock without a restart: a run makes no call to the gateway`);

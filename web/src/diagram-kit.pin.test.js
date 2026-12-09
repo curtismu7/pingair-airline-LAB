@@ -11,10 +11,20 @@ const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "diagram-kit
 describe("vendored diagram-kit", () => {
   it("matches diagram-kit.sha256, which names the AI-DEMO-Standalone commit", () => {
     const text = fs.readFileSync(path.join(dir, "diagram-kit.sha256"), "utf8");
-    expect(text.split("\n")[0]).toMatch(/^# vendored byte for byte from curtismu7\/AI-DEMO-Standalone shared\/diagram-kit at [0-9a-f]{7,40}/);
-    const pins = text.split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split(/\s+/));
-    expect(pins.map(([, f]) => f).sort()).toEqual(["DiagramKit.jsx", "DiagramKit.test.jsx", "diagram-kit.css", "diagramKit.js", "diagramKit.test.js"]);
-    for (const [h, f] of pins) expect(createHash("sha256").update(fs.readFileSync(path.join(dir, f))).digest("hex"), f).toBe(h);
-    expect(fs.readdirSync(dir).sort()).toEqual(["DiagramKit.jsx", "DiagramKit.test.jsx", "diagram-kit.css", "diagram-kit.sha256", "diagramKit.js", "diagramKit.test.js"]);
+    // The pinned source is named above; the vendored manifest's own header stays byte-for-byte with the kit.
+    expect(text.split("\n")[0]).toBe("# sha256 of the files apps copy unchanged into web/src/diagram-kit/. Re-pin: shasum -a 256 DiagramKit.jsx DiagramKit.test.jsx diagram-kit.css diagramKit.js diagramKit.test.js");
+    const files = (folder) => fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(folder, path.join(e.parentPath, e.name))).map((f) => f.replaceAll(path.sep, "/")).sort();
+    expect(files(dir)).toEqual([
+      "DiagramKit.jsx", "DiagramKit.test.jsx", "README.md",
+      "animation/ArrowAnimation.jsx", "animation/ArrowAnimation.test.js", "animation/README.md", "animation/animation.sha256", "animation/arrowPlayer.js", "animation/arrowPlayer.test.js",
+      "controls/README.md", "controls/StepperBar.jsx", "controls/StepperBar.test.jsx", "controls/controls.sha256", "controls/diagram-controls.css", "controls/stepper.js", "controls/stepper.test.js", "controls/useRunStepper.js", "controls/useRunStepper.test.jsx",
+      "diagram-kit.css", "diagram-kit.sha256", "diagramKit.js", "diagramKit.test.js",
+    ]);
+    for (const subdir of ["", "animation", "controls"]) {
+      const folder = path.join(dir, subdir);
+      const pinFile = path.join(folder, `${subdir || "diagram-kit"}.sha256`);
+      const pins = fs.readFileSync(pinFile, "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map((l) => l.split(/\s+/));
+      for (const [h, f] of pins) expect(createHash("sha256").update(fs.readFileSync(path.join(folder, f))).digest("hex"), f).toBe(h);
+    }
   });
 });

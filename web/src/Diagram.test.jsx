@@ -28,8 +28,8 @@ describe("the diagram is data loaded by name (rule 17)", () => {
     expect(screen.getByText(DIAGRAM.diagram.title)).toBeTruthy();
     expect(screen.getByText(DIAGRAM.diagram.intro)).toBeTruthy();
     await waitFor(() => expect(document.querySelectorAll(".react-flow__node")).toHaveLength(DIAGRAM.diagram.nodes.length));
-    expect([...document.querySelectorAll(".react-flow__node")].map((n) => n.textContent)).toEqual(["Browser", "Identity provider", "Agent gateway"]);
-    expect([...document.querySelectorAll(".dnode")].map((n) => n.getAttribute("data-color"))).toEqual(["blue", "red", "dark"]);
+    expect([...document.querySelectorAll(".react-flow__node")].map((n) => n.textContent)).toEqual(DIAGRAM.diagram.nodes.map((node) => node.label));
+    expect([...document.querySelectorAll(".dnode")].map((n) => n.getAttribute("data-color"))).toEqual(DIAGRAM.diagram.nodes.map((node) => DIAGRAM.diagram.groups[node.kind].color));
   });
 
   test("a load failure is shown, not hidden", async () => {
@@ -50,8 +50,11 @@ describe("Simulate, speed, Reset", () => {
     await act(async () => { vi.advanceTimersByTime(850); });
     expect(screen.getByTestId("diagram-now").textContent).toMatch(/Step 2: Consent/);
     await act(async () => { vi.advanceTimersByTime(850); });
-    expect(screen.getByTestId("diagram-now").textContent).toMatch(/Step 3: Gateway check/);
-    expect(screen.queryByTestId("diagram-hop")).toBeNull(); // the last run had no gateway-check hop
+    expect(screen.getByTestId("diagram-now").textContent).toMatch(new RegExp(`Step 3: ${DIAGRAM.diagram.steps[2].label}`));
+    expect(screen.getByTestId("diagram-hop").textContent).toMatch(/In your last run \(UC1\): hop 3/);
+    await act(async () => { vi.advanceTimersByTime(850); });
+    expect(screen.getByTestId("diagram-now").textContent).toMatch(new RegExp(`Step 4: ${DIAGRAM.diagram.steps[3].label}`));
+    expect(screen.queryByTestId("diagram-hop")).toBeNull(); // the last run had no gateway-tools hop
   });
 
   test("the speed control offers five step times and is locked while it plays", async () => {

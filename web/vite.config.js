@@ -15,5 +15,6 @@ export default defineConfig({
     },
   ],
   server: { host: "127.0.0.1", port: Number(process.env.VITE_PORT) || 5602, strictPort: true, proxy: { "/api": api } },
-  test: { environment: "jsdom", globals: true, setupFiles: "./src/testSetup.js", testTimeout: 30000 },
+  // Shared Story's .mjs tests use node:test at the shared-kit root; only its consumer test belongs in this lab.
+  test: { environment: "jsdom", globals: true, setupFiles: ["./src/startViewTestSetup.js", "./src/testSetup.js"], testTimeout: 30000, exclude: ["**/node_modules/**", "**/dist/**", "src/story/*.test.mjs"] },
 });

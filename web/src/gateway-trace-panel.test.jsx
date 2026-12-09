@@ -72,7 +72,7 @@ describe("What Privilege did under the Run result", () => {
     await userEvent.setup().click(screen.getByTestId("nav-agent"));
     await screen.findByTestId("uc-MA1");
     const u = userEvent.setup();
-    await u.selectOptions(screen.getByTestId("mode-select"), "real");
+    await u.click(screen.getByTestId("mode-real"));
     await waitFor(() => expect(screen.getByTestId("mode").textContent).toMatch(/Mode: live \(real/));
     await u.click(screen.getByTestId("uc-MA1"));
     await runIt(u);

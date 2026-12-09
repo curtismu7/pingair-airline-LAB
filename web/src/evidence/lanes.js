@@ -17,6 +17,10 @@ export const ACTORS = {
   privilege: { label: "Privilege gateway", initials: "PV", lane: "privilege", role: "The agent gateway leg that checks the agent key and its grants.", sees: "the agent key and the call", never: "the user's password" },
   registry: { label: "Agent registry", initials: "RG", lane: "registry", role: "The list of registered agents and their owners.", sees: "agent ids and owners", never: "tokens" },
   credentials: { label: "Credential store", initials: "CS", lane: "credentials", role: "Holds the downstream credential that is swapped in for the call.", sees: "the stored credential", never: "the user token" },
+  lab: { label: "Lab server", initials: "LB", lane: "lab", role: "The lab's own server. It looks a command key up in a fixed allow-list and starts the tool with fixed arguments.", sees: "the command key and the tool's output (scrubbed of secrets)", never: "a free-form command or the client secret in any reply" },
+  pingcli: { label: "Ping CLI", initials: "PC", lane: "agent", role: "The pingcli binary, acting for the admin with a worker profile.", sees: "its private profile, the worker token and the API responses", never: "anything outside its private folder" },
+  "pingone-auth": { label: "PingOne token endpoint", initials: "PA", lane: "idp", role: "Issues the worker access token for client credentials.", sees: "the worker client id and secret", never: "what the API returns" },
+  "pingone-api": { label: "PingOne management API", initials: "PM", lane: "mcp", role: "The management API that pingcli pingone api calls with the worker token.", sees: "the bearer token and the request", never: "the client secret" },
   llm: { label: "Agent model", initials: "LM", lane: "llm", role: "The agent's model (here: Scripted intent match, mock). It reads the request and proposes a tool call; the policy decides whether it runs.", sees: "the customer's words and the tools it may call", never: "any token or secret" },
   api: { label: "Resource server", initials: "RS", lane: "api", role: "The back-end API behind the tool. It checks the delegated token itself and returns the data.", sees: "the delegated token and the request", never: "the user's password or the agent secret" },
   database: { label: "Database", initials: "DB", lane: "database", role: "The back end's own data store. Only the API talks to it.", sees: "the API's queries", never: "any token" },
@@ -25,8 +29,7 @@ export const ACTORS = {
 // What an actor is called when the step it takes part in really ran: the table above describes the Mock actors, and a Real run must not read as mock.
 const REAL = {
   idp: { label: "Identity provider", role: "The identity provider. It signs the customer in and issues and exchanges tokens." },
-  // never: the Mock text ("any token or secret") is not true of a Real model call made with a virtual key; say what such a call does not carry
-  llm: { role: "The agent's model. Each step shows what was sent to it and whether it was answered.", sees: "what the step's request shows", never: "the customer's tokens" },
+  llm: { role: "The agent's model. Each step shows what was sent to it and whether it was answered.", sees: "what the step's request shows" },
 };
 // A step reads as real when it really ran, or when it is a skipped ("not-run") step of a run that did: a Real run never reads as mock.
 export const readsReal = (hop, hops) => hop.source === "real" || (hop.source === "not-run" && (hops || []).some((h) => h.source === "real"));
@@ -41,6 +44,14 @@ export function actorOf(id, real = false) {
 
 // CSS custom property for an actor's lane colour (one named block in evidence.css).
 export const laneVar = (id) => `var(--lane-${actorOf(id).lane})`;
+// A lane colour drawn as a line in Sequence (criterion 26): evidence.css mixes the pale lanes toward --text in the light theme so the stroke
+// keeps 3:1 on the background; any other lane (and the dark theme) uses the lane colour itself.
+export const laneStroke = (id) => `var(--sq-stroke-${actorOf(id).lane}, var(--lane-${actorOf(id).lane}))`;
+// The colour a step is drawn in on every view (owner, 2026-12-06: "Fix both now"): its SENDER's lane stroke, except that a refusal is
+// --status-deny and a hold or needs-approval --status-warn (red only for primary actions and refusals). The views also dash those two.
+export const stepStroke = (hop) => (["deny", "error"].includes(hop?.verdict) ? "var(--status-deny)" : ["held", "obligation"].includes(hop?.verdict) ? "var(--status-warn)" : laneStroke(hop?.from));
+// The lane name an actor is drawn in, for a data-lane attribute (the light theme draws the agent's outlines darker and thicker).
+export const laneOf = (id) => actorOf(id).lane;
 
 // The cast in order of first appearance, so columns never move while a run is revealed.
 export function actorsIn(hops) {
@@ -59,8 +70,8 @@ export const touches = (hop, id) => Boolean(hop) && (hop.from === id || hop.to =
 export const isNote = (hop) => hop.from === hop.to;
 
 // Verdict words: every status carries a word, never colour alone. State maps onto the app's .tag[data-state].
-export const VERDICT_WORD = { ok: "done", deny: "denied", held: "held", obligation: "needs approval", skip: "not in this path" };
-export const VERDICT_STATE = { ok: "ok", deny: "bad", held: "warn", obligation: "warn", skip: "info" };
+export const VERDICT_WORD = { ok: "done", deny: "denied", held: "held", obligation: "needs approval", skip: "not in this path", error: "failed" };
+export const VERDICT_STATE = { ok: "ok", deny: "bad", held: "warn", obligation: "warn", skip: "info", error: "bad" };
 export const verdictWord = (v) => VERDICT_WORD[v || "ok"] || String(v);
 export const verdictState = (v) => VERDICT_STATE[v || "ok"] || "info";
 export const STAGE_STATE = { pass: "ok", fail: "bad", skip: "info" };
@@ -68,6 +79,17 @@ export const STAGE_STATE = { pass: "ok", fail: "bad", skip: "info" };
 // The screens show what the server sent. Redaction is the server's job (shared hop-detail): Mock keeps MOCK tokens raw for
 // teaching (rule 4), Real redacts, secrets are always write-only. Control characters become visible escapes (safeText).
 export const txt = (v) => visible(v == null ? "" : typeof v === "string" ? v : JSON.stringify(v));
+
+// "Remembered per lab" (criterion 26): every lab behind the lab-proxy shares one origin, so a preference's key carries the lab's id: the labId
+// the lab passes (AgentRunLayout's), else the first segment of the page path, else "root" for a lab served at "/".
+// The same id form as agent-run's labIdOf ("/poppy-demo/"), so a lab gets one key whether or not it passes its labId.
+export const labIdFor = (labId) => {
+  if (labId) return labId;
+  if (typeof window === "undefined") return "page";
+  const first = window.location.pathname.split("/").filter(Boolean)[0];
+  return first ? `/${first}/` : "/";
+};
+export const labPrefKey = (name, labId) => `${name}:${labIdFor(labId)}`;
 
 // Preferences outlive a reload; storage can be missing or throw (private mode), so every access is guarded.
 export function readPref(key, ok, fallback) {
