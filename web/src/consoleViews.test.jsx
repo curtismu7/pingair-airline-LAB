@@ -18,7 +18,7 @@ const boot = async (state = {}, route = "/#chat") => {
   const api = mockApi(state);
   vi.stubGlobal("fetch", api);
   render(<App />);
-  await screen.findByTestId("nav");
+  await screen.findByTestId("shell-bar");
   return { api, user: userEvent.setup() };
 };
 const draft = () => screen.getByTestId("composer-input");
@@ -135,14 +135,14 @@ describe("PingAir ConsoleViews integration", () => {
     await user.click(screen.getByTestId("nav-runs"));
     expect(window.location.hash).toBe("#runs");
     expect(screen.queryByTestId("console-view")).toBeNull();
-    expect(screen.getByTestId("nav-runs")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("nav-runs")).toHaveAttribute("aria-current", "page");
     expect(screen.queryByTestId("agent-column")).toBeNull();
     await user.click(screen.getByTestId("nav-agent"));
     await screen.findByTestId("agent-column");
     expect(window.location.hash).toBe("#agent");
     await user.click(screen.getByTestId("nav-runs"));
     expect(window.location.hash).toBe("#runs");
-    expect(screen.getByTestId("nav-runs")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("nav-runs")).toHaveAttribute("aria-current", "page");
     expect(screen.queryByTestId("agent-column")).toBeNull();
   });
 
@@ -159,7 +159,7 @@ describe("PingAir ConsoleViews integration", () => {
     expect(screen.getByTestId("agent-column")).toBeTruthy();
   });
 
-  test.each(["runs", "talk", "diagram", "console"])("Show details maps Console #chat to Agent after visiting #%s", async (page) => {
+  test.each(["runs", "diagram", "console"])("Show details maps Console #chat to Agent after visiting #%s", async (page) => {
     const { user } = await boot();
     await user.click(screen.getByTestId(`nav-${page}`));
     await user.click(screen.getByRole("button", { name: "Console view" }));
@@ -186,13 +186,13 @@ describe("PingAir ConsoleViews integration", () => {
     expect(window.location.hash).toBe("#agent");
   });
 
-  test.each(["runs", "talk", "diagram", "console"])("a fresh direct #%s link opens that Details-only page", async (page) => {
+  test.each(["runs", "diagram", "console"])("a fresh direct #%s link opens that Details-only page", async (page) => {
     await boot({}, `/#${page}`);
-    await waitFor(() => expect(screen.getByTestId(`nav-${page}`)).toHaveAttribute("aria-selected", "true"));
+    await waitFor(() => expect(screen.getByTestId(`nav-${page}`)).toHaveAttribute("aria-current", "page"));
     expect(screen.queryByTestId("console-view")).toBeNull();
   });
 
-  test.each(["runs", "talk", "diagram", "console"])("changing location.hash to #%s opens its Details-only page", async (page) => {
+  test.each(["runs", "diagram", "console"])("changing location.hash to #%s opens its Details-only page", async (page) => {
     const { user } = await boot();
     await user.click(screen.getByRole("button", { name: "Show details" }));
     await user.click(screen.getByTestId("nav-chat"));
@@ -200,7 +200,7 @@ describe("PingAir ConsoleViews integration", () => {
     expect(window.location.hash).toBe("#chat");
     await act(async () => { window.location.hash = `#${page}`; });
     await waitFor(() => expect(screen.queryByTestId("console-view")).toBeNull());
-    expect(screen.getByTestId(`nav-${page}`)).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId(`nav-${page}`)).toHaveAttribute("aria-current", "page");
   });
 
   test("a direct #agent hash opens Agent Details", async () => {
@@ -213,14 +213,14 @@ describe("PingAir ConsoleViews integration", () => {
 
   test("a direct Details link opens Agent rather than Chat", async () => {
     await boot({}, "/?details");
-    expect(screen.getByTestId("nav-agent")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("nav-agent")).toHaveAttribute("aria-current", "page");
     expect(screen.queryByTestId("console-view")).toBeNull();
   });
 
   test("remembered Details opens Agent when no hash overrides it", async () => {
     window.sessionStorage.setItem("agentRun.console:/pingair-airline/", JSON.stringify("details"));
     await boot({}, null);
-    expect(screen.getByTestId("nav-agent")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("nav-agent")).toHaveAttribute("aria-current", "page");
     expect(screen.queryByTestId("console-view")).toBeNull();
   });
 
@@ -480,7 +480,7 @@ describe("PingAir ConsoleViews integration", () => {
     const { user } = await boot();
     const agent = screen.getByTestId("agent-column");
     await user.click(screen.getByRole("button", { name: "Show details" }));
-    await user.click(screen.getByTestId("nav-talk"));
+    await user.click(screen.getByTestId("nav-runs"));
     expect(screen.queryByTestId("agent-column")).toBeNull();
     await user.click(screen.getByTestId("nav-agent"));
     expect(screen.getByTestId("agent-column")).toBe(agent);

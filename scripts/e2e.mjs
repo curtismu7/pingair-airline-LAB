@@ -230,8 +230,11 @@ try {
       check((await t('history-row').count()) >= 2, `${tag}: run history lists the runs (${await t('history-row').count()})`);
       await t('nav-diagram').click(); await page.locator('.react-flow__node').first().waitFor();
       check((await overflow()) <= 0, `${tag}: the diagram page does not scroll sideways`);
-      await t('nav-talk').click(); await t('talk-track').waitFor();
-      check((await overflow()) <= 0, `${tag}: the talk track does not scroll sideways`);
+      if (await t('talk-track-toggle').isVisible()) { // the toggle sits in the Menu sheet on a phone
+        await t('talk-track-toggle').click(); await t('talk-track').waitFor();
+        check((await overflow()) <= 0, `${tag}: the talk track dialog does not scroll sideways`);
+        await page.keyboard.press('Escape'); await t('talk-track').waitFor({ state: 'hidden' });
+      }
       if (tag === 'mock-desktop-light' || tag === 'mock-phone-dark') { await t('nav-agent').click(); await page.screenshot({ path: path.join(shots, `${tag}.png`), fullPage: false }); }
       check(seen.external.length === 0, `${tag}: the browser made no request to another origin (${seen.external.length})`);
       check(seen.errors.length === 0, `${tag}: no console error (${seen.errors.slice(0, 2).join(' | ')})`);
