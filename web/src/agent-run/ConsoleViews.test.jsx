@@ -654,6 +654,34 @@ describe("Console flow, details and adjustable working widths", () => {
     expect(src).not.toContain('"--lane": revealed ? stroke');
   });
 
+  test("no dancing Ping mark in the agent, and a long role text no longer makes a box taller than one line", () => {
+    const agentCss = readFileSync(join(process.cwd(), "src/agent-run/agent-run.css"), "utf8");
+    const css = readFileSync(join(process.cwd(), "src/agent-run/console.css"), "utf8");
+    expect(agentCss).not.toContain("ping-identity-dance-inside");
+    expect(agentCss).toContain(".agentcol .ping-spinner__visual { display: none; }");
+    expect(css).toMatch(/\.tp-node__sub \{ display: -webkit-box; -webkit-line-clamp: 1;/);
+  });
+
+  test("the working panels fill down to the page bottom unless the visitor saved a height; double-click returns to the fill", () => {
+    const rect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () { return this.classList?.contains("console-grid") ? { top: 500, bottom: 900, left: 0, right: 1400, width: 1400, height: 400, x: 0, y: 500, toJSON() {} } : rect.call(this); };
+    const inner = window.innerHeight;
+    window.innerHeight = 1200;
+    try {
+      fixture();
+      const trace = screen.getByRole("separator", { name: "Resize Agent activity height" });
+      expect(trace).toHaveAttribute("aria-valuenow", "656"); // 1200 - 500 - 44
+      fireEvent.keyDown(trace, { key: "ArrowUp" });
+      expect(trace).toHaveAttribute("aria-valuenow", "616");
+      fireEvent.doubleClick(trace);
+      expect(trace).toHaveAttribute("aria-valuenow", "656");
+      expect(localStorage.getItem("agentRun.console-height:/console-test/:Agent activity")).toBeNull();
+    } finally {
+      Element.prototype.getBoundingClientRect = rect;
+      window.innerHeight = inner;
+    }
+  });
+
   test("the empty-run note shares the legend row instead of taking a third grid row from the flow", () => {
     const css = readFileSync(join(process.cwd(), "src/agent-run/console.css"), "utf8");
     expect(css).toMatch(/\.console-diagram__canvas > \.tp-canvas \{ grid-row: 2; \}/);
@@ -822,7 +850,7 @@ describe("Console flow, details and adjustable working widths", () => {
 
   test("the desktop diagram and Chat leave room for the composer while narrower views retain reading space", () => {
     fixture();
-    expect(screen.getByRole("separator", { name: "Diagram height" })).toHaveAttribute("aria-valuenow", "280");
+    expect(screen.getByRole("separator", { name: "Diagram height" })).toHaveAttribute("aria-valuenow", "320");
     expect(document.querySelector(".console-grid").style.getPropertyValue("--console-workspace-height")).toBe("440px");
     media.compact = true;
     cleanup();
@@ -1044,39 +1072,39 @@ describe("Console flow, details and adjustable working widths", () => {
     const grid = document.querySelector(".console-grid");
     const trace = screen.getByRole("separator", { name: "Resize Agent activity height" });
     const tokens = screen.getByRole("separator", { name: "Resize Active Tokens height" });
-    expect(trace).toHaveAttribute("aria-valuenow", "340");
+    expect(trace).toHaveAttribute("aria-valuenow", "300");
     fireEvent.keyDown(trace, { key: "ArrowDown" });
-    expect(trace).toHaveAttribute("aria-valuenow", "380");
-    expect(grid.style.getPropertyValue("--console-row-height")).toBe("380px");
-    expect(screen.getByRole("region", { name: "Agent activity" }).style.getPropertyValue("--console-panel-height")).toBe("380px");
-    expect(screen.getByRole("region", { name: "Active Tokens" }).style.getPropertyValue("--console-panel-height")).toBe("340px");
-    expect(localStorage.getItem("agentRun.console-height:/console-test/:Agent activity")).toBe("380");
+    expect(trace).toHaveAttribute("aria-valuenow", "340");
+    expect(grid.style.getPropertyValue("--console-row-height")).toBe("340px");
+    expect(screen.getByRole("region", { name: "Agent activity" }).style.getPropertyValue("--console-panel-height")).toBe("340px");
+    expect(screen.getByRole("region", { name: "Active Tokens" }).style.getPropertyValue("--console-panel-height")).toBe("300px");
+    expect(localStorage.getItem("agentRun.console-height:/console-test/:Agent activity")).toBe("340");
     fireEvent.keyDown(tokens, { key: "End" });
     expect(tokens).toHaveAttribute("aria-valuenow", "900");
     expect(grid.style.getPropertyValue("--console-row-height")).toBe("900px");
     fireEvent.keyDown(tokens, { key: "Home" });
     expect(tokens).toHaveAttribute("aria-valuenow", "200");
-    expect(grid.style.getPropertyValue("--console-row-height")).toBe("380px");
+    expect(grid.style.getPropertyValue("--console-row-height")).toBe("340px");
     expect(screen.getByRole("region", { name: "Active Tokens" }).style.getPropertyValue("--console-panel-height")).toBe("200px");
-    expect(screen.getByRole("region", { name: "Agent activity" }).style.getPropertyValue("--console-panel-height")).toBe("380px");
+    expect(screen.getByRole("region", { name: "Agent activity" }).style.getPropertyValue("--console-panel-height")).toBe("340px");
     trace.setPointerCapture = vi.fn();
     fireEvent(trace, new MouseEvent("pointerdown", { bubbles: true, button: 0, clientY: 100 }));
     fireEvent(window, new MouseEvent("pointermove", { bubbles: true, clientY: 180 }));
     fireEvent.pointerUp(window);
-    expect(trace).toHaveAttribute("aria-valuenow", "460");
-    expect(grid.style.getPropertyValue("--console-row-height")).toBe("460px");
-    expect(screen.getByRole("region", { name: "Agent activity" }).style.getPropertyValue("--console-panel-height")).toBe("460px");
+    expect(trace).toHaveAttribute("aria-valuenow", "420");
+    expect(grid.style.getPropertyValue("--console-row-height")).toBe("420px");
+    expect(screen.getByRole("region", { name: "Agent activity" }).style.getPropertyValue("--console-panel-height")).toBe("420px");
     expect(screen.getByRole("region", { name: "Active Tokens" }).style.getPropertyValue("--console-panel-height")).toBe("200px");
     fireEvent.doubleClick(trace);
-    expect(trace).toHaveAttribute("aria-valuenow", "340");
-    expect(grid.style.getPropertyValue("--console-row-height")).toBe("340px");
+    expect(trace).toHaveAttribute("aria-valuenow", "300");
+    expect(grid.style.getPropertyValue("--console-row-height")).toBe("300px");
     fireEvent.keyDown(trace, { key: "ArrowDown", shiftKey: true });
-    expect(trace).toHaveAttribute("aria-valuenow", "420");
+    expect(trace).toHaveAttribute("aria-valuenow", "380");
     fireEvent.click(screen.getByRole("button", { name: "Collapse Agent activity" }));
     expect(trace).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByTestId("one-agent")).toBeInTheDocument();
     fireEvent.keyDown(trace, { key: "ArrowDown" });
-    expect(trace).toHaveAttribute("aria-valuenow", "420");
+    expect(trace).toHaveAttribute("aria-valuenow", "380");
     fireEvent.click(screen.getByRole("button", { name: "Collapse Active Tokens" }));
     expect(grid.style.getPropertyValue("--console-row-height")).toBe("44px");
     expect(screen.getByRole("region", { name: "Agent activity" }).getAttribute("data-collapsed")).toBe("true");
@@ -1190,7 +1218,7 @@ describe("Console flow, details and adjustable working widths", () => {
     expect(document.querySelector(".console-grid").style.getPropertyValue("--console-row-height")).toBe("44px");
     for (const panel of [trace, tokens]) {
       expect(panel).toHaveAttribute("data-collapsed", "true");
-      expect(panel.style.getPropertyValue("--console-panel-height")).toBe("340px");
+      expect(panel.style.getPropertyValue("--console-panel-height")).toBe("300px");
     }
   });
 
@@ -1198,11 +1226,11 @@ describe("Console flow, details and adjustable working widths", () => {
     const f = fixture();
     const agent = screen.getByTestId("one-agent");
     const height = screen.getByRole("separator", { name: "Diagram height" });
-    expect(screen.getByTestId("console-diagram-canvas").style.height).toBe("280px");
+    expect(screen.getByTestId("console-diagram-canvas").style.height).toBe("320px");
     fireEvent.keyDown(height, { key: "ArrowUp" });
-    expect(height).toHaveAttribute("aria-valuenow", "240");
-    fireEvent.keyDown(height, { key: "ArrowDown" });
     expect(height).toHaveAttribute("aria-valuenow", "280");
+    fireEvent.keyDown(height, { key: "ArrowDown" });
+    expect(height).toHaveAttribute("aria-valuenow", "320");
     fireEvent.keyDown(height, { key: "End" });
     expect(height).toHaveAttribute("aria-valuenow", "720");
     fireEvent.keyDown(height, { key: "Home" });

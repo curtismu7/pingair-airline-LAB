@@ -132,7 +132,7 @@ function layout(cast, columns = null) {
   // A narrow Console gets two readable actors per row, not a desktop-wide graph shrunk to tiny text.
   const cols = columns || (cast.length <= 4 ? cast.length : Math.ceil(cast.length / 2));
   const compact = columns === 2;
-  return Object.fromEntries(cast.map((id, i) => { const row = Math.floor(i / cols), c = i % cols; return [id, { x: (row % 2 ? cols - 1 - c : c) * (compact ? 200 : 240), y: row * (compact ? 170 : 150) }]; }));
+  return Object.fromEntries(cast.map((id, i) => { const row = Math.floor(i / cols), c = i % cols; return [id, { x: (row % 2 ? cols - 1 - c : c) * (compact ? 200 : cols > 6 ? 210 : 240), y: row * (compact ? 170 : 150) }]; }));
 }
 
 // The Console follows the owner-approved request-flow reference: spacious actor cards, secondary actors below,
@@ -277,7 +277,8 @@ function Canvas({ hops, shown, selected, onSelect, graph, JsonView, futureEdges 
     if (options.nodes) return flow.fitView(options);
     if (canvasRoot.current) canvasRoot.current.dataset.fit = "false";
     return (async () => {
-      await flow.fitView({ padding: 0.12, duration: 0, maxZoom: 1, minZoom: CONSOLE_FIT_ZOOM });
+      // A later fit (actors joined the run) animates from where the viewport is; only the first fit is instant.
+      if (!(options.duration > 0)) await flow.fitView({ padding: 0.12, duration: 0, maxZoom: 1, minZoom: CONSOLE_FIT_ZOOM });
       const expectedPaths = routeCount.current;
       const key = routeKey.current;
       const isCurrent = () => sequence === fitSequence.current && key === routeKey.current && expectedPaths === routeCount.current;
@@ -531,9 +532,9 @@ function routeViewport(flow, root, svgBoxes, options) {
   const padding = options.padding ?? 0.12;
   const insets = control ? {
     top: Math.max(root.clientHeight * padding, control.top + options.control.height),
-    right: root.clientWidth * padding,
+    right: root.clientWidth * padding * 0.4, // a wide, short canvas: side margins of 5%, not 12%, so the boxes fill the width
     bottom: root.clientHeight * padding * 0.5, // the legend row already sits above the canvas; a half margin below keeps the boxes larger
-    left: root.clientWidth * padding,
+    left: root.clientWidth * padding * 0.4,
   } : null;
   // React Flow reads a bare number as a RATIO and a pixel inset as "<n>px": bare pixel numbers made every Console fit clamp to the 0.2 minimum zoom.
   const pxInsets = insets && Object.fromEntries(Object.entries(insets).map(([side, v]) => [side, `${v}px`]));
@@ -559,6 +560,7 @@ function routeViewport(flow, root, svgBoxes, options) {
 export function ConsoleRouteFit({ graphKey, fit, remeasure, nodeIds }) {
   const initialized = useNodesInitialized();
   const fitted = useRef("");
+  const hasFitted = useRef(false); // owner 2026-12-09 "the diagram is jumping": a refit after the first one glides instead of snapping
   useEffect(() => { fitted.current = ""; }, [initialized, graphKey]);
   useEffect(() => {
     if (!initialized || fitted.current === graphKey) return undefined;
@@ -571,8 +573,9 @@ export function ConsoleRouteFit({ graphKey, fit, remeasure, nodeIds }) {
       await nextFrame();
       await nextFrame();
       if (!live) return;
-      const ok = await fit({ padding: 0.12, duration: 0, maxZoom: 1 });
-      if (live && ok) fitted.current = graphKey;
+      const still = !hasFitted.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      const ok = await fit({ padding: 0.12, duration: still ? 0 : 300, maxZoom: 1 });
+      if (live && ok) { fitted.current = graphKey; hasFitted.current = true; }
     };
     run();
     return () => { live = false; };

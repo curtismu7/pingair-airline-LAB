@@ -9,7 +9,7 @@ import FullScreen from "./FullScreen";
 import ViewSwitch from "./ViewSwitch";
 import { runProgress } from "./ConsoleFlow";
 import TopologyView from "./TopologyView";
-import useConsoleWidths, { useDiagramHeight, useEvidenceHeight } from "./useConsoleWidths";
+import useConsoleWidths, { useDiagramHeight, useEvidenceHeight, useFillHeight } from "./useConsoleWidths";
 import { useMediaQuery } from "./FlowControls";
 import TokensView, { RawToken } from "./TokensView";
 import { tokensOf } from "./tokenChain";
@@ -132,17 +132,17 @@ function Console({ prompts = [], busy = false, onFill, onAsk, agent, labId, run,
   };
   const [traceCollapsed, setTraceCollapsed] = useState(false);
   const [tokensCollapsed, setTokensCollapsed] = useState(false);
-  const traceHeight = useEvidenceHeight(labId, "Agent activity", traceCollapsed);
-  const tokensHeight = useEvidenceHeight(labId, "Active Tokens", tokensCollapsed);
+  const sizing = useConsoleWidths(labId, { traceCollapsed, tokensCollapsed });
+  const diagram = useDiagramHeight();
+  const fill = useFillHeight(sizing.grid, sizing.wide && !traceCollapsed && !tokensCollapsed);
+  const traceHeight = useEvidenceHeight(labId, "Agent activity", traceCollapsed, fill);
+  const tokensHeight = useEvidenceHeight(labId, "Active Tokens", tokensCollapsed, fill);
   const rowHeight = Math.max(traceCollapsed ? 44 : traceHeight.height, tokensCollapsed ? 44 : tokensHeight.height);
   // Evidence may be 200px or fully collapsed. Leave room for both headings,
   // the agent status/composer, host padding and a usable local Conversation;
   // oversized parked content scrolls rather than determining this floor.
-  // Saved/larger evidence still takes its requested height; the compact intro keeps Send above the fold.
-  const sizing = useConsoleWidths(labId, { traceCollapsed, tokensCollapsed });
-  // First-screen standard (owner 2026-12-09): on a wide Console the chat floor is 340px so the prompt and Send stay on the first screen.
-  const workspaceHeight = Math.max(rowHeight, agent ? (sizing.wide ? 340 : 440) : 44);
-  const diagram = useDiagramHeight();
+  // Saved/larger evidence still takes its requested height; on a wide Console the panels fill down to the page bottom (owner 2026-12-09).
+  const workspaceHeight = Math.max(rowHeight, agent ? (sizing.wide ? 300 : 440) : 44);
   // Every advertised height is the actual canvas height; fitting owns readability at the 160px minimum.
   const [traceExpanded, setTraceExpanded] = useState(null);
   const [expanded, setExpanded] = useState(null); // { kind, id }

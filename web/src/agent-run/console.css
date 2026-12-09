@@ -109,7 +109,7 @@
 .console-diagram .tp-node[data-console="true"] { --console-actor-border: var(--lane, #cbd4d9); --console-actor-fill: var(--console-card); --console-actor-text: var(--console-text); min-width: 150px; max-width: 190px; min-height: 56px; padding: 10px 14px; border: 2px solid var(--console-actor-border); border-radius: 8px; background: var(--console-actor-fill); color: var(--console-actor-text); box-shadow: none; }
 .console-diagram .tp-node[data-console="true"].dk-open { width: 300px; max-width: 300px; }
 .console-diagram .tp-node[data-console="true"] .tp-node__name { min-height: 0; padding: 0; color: var(--console-actor-text); font-size: 14px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
-.console-diagram .tp-node[data-console="true"] .tp-node__sub { display: block; margin-top: 5px; color: var(--console-muted); font-size: 11px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.console-diagram .tp-node[data-console="true"] .tp-node__sub { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; margin-top: 5px; color: var(--console-muted); font-size: 11px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; } /* one line: a long role text made some boxes twice as tall and the whole fit smaller */
 .console-diagram .tp-node[data-console="true"][data-lane="agent"] { --console-actor-fill: #16232e; --console-actor-text: #fff; }
 .console-diagram .tp-node[data-console="true"][data-lane="agent"] .tp-node__sub { color: #d6e4ef; }
 .console-diagram .tp-node[data-console="true"][data-on="true"] { outline: 2px solid var(--console-link); outline-offset: 2px; }

@@ -9,11 +9,11 @@
 .avatar { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: var(--r-smd); background: var(--surface-2); color: var(--text); font-size: var(--fs-xs); font-weight: 800; }
 .avatar--agent { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .avatar--big { width: 52px; height: 52px; font-size: var(--fs-lg); }
-/* The agent's avatar is the Ping mark (criterion 29.6, kit round 6): still when idle, the ping-spinner dance while its turn works, still under reduced motion */
+/* The agent's avatar is the Ping mark (criterion 29.6, kit round 6): still when idle, still while its turn works too (owner 2026-12-09) */
 .avatar--mark { border-color: transparent; background: transparent; overflow: hidden; }
 .avatar__mark { display: block; width: 100%; height: 100%; object-fit: contain; transform-origin: center; }
-.avatar--mark.is-working .avatar__mark { animation: ping-identity-dance-inside 1.8s cubic-bezier(.45, .05, .35, 1) infinite; }
-@media (prefers-reduced-motion: reduce) { .avatar--mark.is-working .avatar__mark { animation: none; } }
+/* Owner 2026-12-09: no dancing Ping mark in the agent. The avatar and the "Working on it" spinner stay still; the words say it is working. */
+.agentcol .ping-spinner__visual { display: none; }
 /* The control-panel slot (criterion 29.10): above the chips and the composer; build plan P5 fills it */
 .agentcol__panel:empty { display: none; }
 /* The avatar already dances while the agent works: the spinner beside it keeps its words, not a second mark. */

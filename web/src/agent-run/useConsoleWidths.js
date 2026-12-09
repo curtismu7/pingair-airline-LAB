@@ -169,25 +169,29 @@ export default function useConsoleWidths(labId, { traceCollapsed = false, tokens
   return { grid, handles, template, wide };
 }
 
-export function useEvidenceHeight(labId, panel, collapsed) {
+// Owner 2026-12-09: Chat, Agent activity and Token chain are tall enough to reach the bottom of the page. `fill` is the space left under the
+// grid; a height the visitor chose (saved) wins, and double-click goes back to the fill.
+export function useEvidenceHeight(labId, panel, collapsed, fill = 0) {
   const key = `agentRun.console-height:${labId}:${panel}`;
   const stacked = useMediaQuery("(max-width: 1100px)");
-  const initialHeight = stacked ? 600 : 340; // wide: first-screen standard keeps the prompt and Send above the fold
-  const [height, setHeight] = useState(() => {
-    try { const value = Number(localStorage.getItem(key)); return value >= 200 && value <= 900 ? value : initialHeight; } catch { return initialHeight; }
+  const initialHeight = stacked ? 600 : Math.min(900, Math.max(300, fill));
+  const [saved, setSaved] = useState(() => {
+    try { const value = Number(localStorage.getItem(key)); return value >= 200 && value <= 900 ? value : null; } catch { return null; }
   });
+  const height = saved ?? initialHeight;
   const stopDrag = useRef(() => {});
   useEffect(() => () => stopDrag.current(), []);
   const resize = useCallback((next) => {
     const value = Math.max(200, Math.min(900, Math.round(next)));
-    setHeight(value);
+    setSaved(value);
     try { localStorage.setItem(key, String(value)); } catch { /* page only */ }
   }, [key]);
+  const reset = () => { setSaved(null); try { localStorage.removeItem(key); } catch { /* page only */ } };
   const handle = {
     className: "console-height-resize", role: "separator", tabIndex: collapsed ? -1 : 0,
     "aria-label": `Resize ${panel} height`, "aria-orientation": "horizontal", "aria-disabled": collapsed ? "true" : undefined,
     "aria-valuemin": 200, "aria-valuemax": 900, "aria-valuenow": height, "aria-valuetext": `${height} pixel ${panel} height`,
-    title: `Drag or use arrow keys to resize ${panel}`, onDoubleClick: () => { if (!collapsed) resize(initialHeight); },
+    title: `Drag or use arrow keys to resize ${panel}`, onDoubleClick: () => { if (!collapsed) reset(); },
     onKeyDown: (event) => {
       if (collapsed) return;
       const next = event.key === "ArrowUp" ? height - (event.shiftKey ? 80 : 40)
@@ -215,7 +219,7 @@ export function useEvidenceHeight(labId, panel, collapsed) {
 }
 
 export function useDiagramHeight() {
-  const [height, setHeight] = useState(useMediaQuery("(max-width: 1100px)") ? 360 : 280);
+  const [height, setHeight] = useState(useMediaQuery("(max-width: 1100px)") ? 360 : 320);
   const stopDrag = useRef(() => {});
   useEffect(() => () => stopDrag.current(), []);
   const resize = (next) => setHeight(Math.max(160, Math.min(720, Math.round(next))));
@@ -244,4 +248,23 @@ export function useDiagramHeight() {
     window.addEventListener("pointercancel", up);
   };
   return { height, onKeyDown, onPointerDown };
+}
+
+// The room between the top of the Console grid and the bottom of the page (44px margin: the page padding below the grid), so the working panels end at the page bottom.
+export function useFillHeight(gridRef, active) {
+  const [fill, setFill] = useState(0);
+  useLayoutEffect(() => {
+    if (!active) { setFill(0); return undefined; }
+    const measure = () => {
+      const element = gridRef.current;
+      if (!element) return;
+      setFill(Math.max(0, Math.floor(window.innerHeight - (element.getBoundingClientRect().top + window.scrollY) - 44)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    observer?.observe(document.body);
+    return () => { window.removeEventListener("resize", measure); observer?.disconnect(); };
+  }, [active, gridRef]);
+  return fill;
 }
