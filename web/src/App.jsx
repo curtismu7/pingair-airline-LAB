@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, lazy, Suspense } from "react";
+import { flushSync } from "react-dom";
 import StoryToggle, { storyKey, readView } from "./story/StoryToggle.jsx";
 import { AIRLINE } from "./brand/airlineBrand.js";
 
@@ -36,7 +37,7 @@ import SetupSidebar, { VerticalSelect } from "./components/SetupSidebar";
 import { getJson, postJson, resetWorkspace } from "./api";
 import { EXTRAS, HOSTED_REAL_NOTE, newTraceparent } from "./lib";
 import { matchPrompt, reasoningOf } from "./chat";
-import { isHandoff } from "./handoff";
+import { isHandoff, routeOf } from "./handoff";
 import { chooseTab, cleanConfig, loadConfig, saveConfig, setView } from "./quickConfig";
 import { workspaceId } from "./workspace";
 import { loadResume, saveResume, takeReturn } from "./resume";
@@ -45,6 +46,12 @@ import VerifyMark from "./components/VerifyMark.jsx";
 import SignInDialog from "./components/SignInDialog";
 import ControlPlaneRail from "./components/ControlPlaneRail";
 import PrivilegeConsole from "./components/PrivilegeConsole";
+import ConsoleViews, { startConsoleViewOf } from "./agent-run/ConsoleViews.jsx";
+import ViewSwitch from "./agent-run/ViewSwitch.jsx";
+import { AgentSlot } from "./agent-run/AgentSlot.jsx";
+import { useRevealedHops } from "./agent-run/useRevealedHops.js";
+import { Json } from "./components/JsonPane.jsx";
+import { prepareConsoleRun } from "./consoleData.js";
 import TopMenu from "./top-menu/TopMenu.jsx";
 import TalkTrackDialog from "./talk-track/TalkTrackDialog.jsx";
 import "./top-menu/top-menu.css";
@@ -84,7 +91,52 @@ const viewFromHash = () => window.location.hash.replace("#", "") || "chat";
 const resultKey = (id, vertical, persona, mode) => `${id}|${vertical}|${persona}|${mode}`;
 // The hop the evidence opens on after a run: the one that decided or stopped it, else none (the visitor clicks).
 const focusHop = (run) => (run?.hops || []).find((h) => h.decision || (h.verdict && h.verdict !== "ok" && h.verdict !== "skip"))?.n ?? null;
+// The recorded trace ids may be reused by consecutive runs; the controller identifies the existing result object, without copying its evidence.
+function useConsoleRunKey(result) {
+  const ids = useRef(new WeakMap());
+  const next = useRef(0);
+  const run = result?.ok ? result.body?.run : null;
+  if (run && typeof run === "object" && !ids.current.has(run)) ids.current.set(run, ++next.current);
+  return run ? `pingair-run:${ids.current.get(run)}` : "";
+}
 
+// Story is a Details walkthrough. Align the kit's remembered destination before its first mount,
+// or its initial Console notification could look like the viewer explicitly leaving Story.
+function storyInitialConsoleView(storyMode, env) {
+  if (storyMode === "story") return "details";
+  const initial = startConsoleViewOf("/pingair-airline/", env);
+  if (viewFromHash() !== "chat") return detailsViewOf(viewFromHash(), false, env);
+  rememberConsoleDestination(initial);
+  return initial;
+}
+
+// ConsoleViews owns destination selection. Its external-header callback supplies rendered ViewSwitch controls,
+// not an imperative select() API: invoke the real Show details control without changing the pinned files.
+// Align the pinned component's remembered destination before its first mount.
+function rememberConsoleDestination(view) {
+  try { window.sessionStorage.setItem("agentRun.console:/pingair-airline/", JSON.stringify(view)); } catch { /* no storage */ }
+}
+function showConsoleDestination(label, extra) {
+  const visit = (node) => {
+    if (!node || typeof node !== "object") return false;
+    if (node.props?.label === label && typeof node.props.onSwitch === "function") { node.props.onSwitch(); return true; }
+    return React.Children.toArray(node.props?.children).some(visit);
+  };
+  visit(extra?.node);
+}
+const showConsoleDetails = (extra) => showConsoleDestination("Show details", extra);
+
+function detailsViewOf(hash, story = false, env) {
+  if (hash && hash !== "chat") {
+    // Align the pinned component before its first mount; it owns destination selection thereafter.
+    try { window.sessionStorage.setItem("agentRun.console:/pingair-airline/", JSON.stringify("details")); } catch { /* no storage */ }
+    return "details"; // every non-Chat route is in the Details slot
+  }
+  if (story) return "details";
+  return "console"; // #chat is Console, even after a remembered Details visit
+}
+
+// Console supplies the chat and Details receives its slot; the existing workflow page below stays mounted and hidden only while Console is shown.
 export default function App() {
   // Drag a divider to resize the setup panel or the control-plane rail; the widths persist.
   const onAgnoHandleDown = useCallback((e) => {
@@ -126,6 +178,11 @@ export default function App() {
   const [info, setInfo] = useState(null);
   const [story, setStory] = useState(null);
   const [storyOn, setStoryOn] = useState(() => readView(STORY_PREFIX) === "story");
+  const [initialConsoleView] = useState(() => {
+    const initial = storyInitialConsoleView(storyOn ? "story" : "demo", import.meta.env?.VITE_START_VIEW);
+    if (initial === "details") rememberConsoleDestination("details");
+    return initial;
+  });
   const [toggleKey, setToggleKey] = useState(0);
   const [mode, setMode] = useState(null);
   const [liveReason, setLiveReason] = useState(null);
@@ -141,11 +198,16 @@ export default function App() {
   const [opened, setOpened] = useState({});
   const [last, setLast] = useState(null);
   const [runCount, setRunCount] = useState(0);
-  const [view, setView_] = useState(viewFromHash());
+  const [view, setView_] = useState(() => initialConsoleView === "details" && viewFromHash() === "chat" ? "agent" : viewFromHash());
   const [theme, setThemeState] = useState(savedTheme);
   const [cfg, setCfg] = useState(() => loadConfig(workspaceId()));
   const [qcOpen, setQcOpen] = useState(false);
   const [turns, setTurns] = useState(resumed?.turns || []);
+  const [draft, setDraft] = useState("");
+  const [consoleView, setConsoleView] = useState(initialConsoleView);
+  const [kitExtra, setKitExtra] = useState(null);
+  const kitExtraRef = useRef(null);
+  kitExtraRef.current = kitExtra;
   const [selHop, setSelHop] = useState(null);
   const [several, setSeveral] = useState(false);
   const [sessions, setSessions] = useState([]);
@@ -158,6 +220,8 @@ export default function App() {
   const pendingRun = useRef(null);
   const runRef = useRef(null);
   const runSeq = useRef(0);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const turnSeq = useRef(resumed?.turns.length || 0);
   useEffect(() => { saveResume(workspaceId(), { turns, selectedId, vertical, persona }); }, [turns, selectedId, vertical, persona]);
   // Back from a hand-off: the chat above is already restored and the address bar cleaned (takeReturn); select the use case and add a short
@@ -212,7 +276,15 @@ export default function App() {
     return () => { live = false; };
   }, [runCount]);
   useEffect(() => {
-    const on = () => setView_(viewFromHash());
+    const on = () => {
+      const hash = viewFromHash();
+      // Browser-owned history transitions also commit both owners together.
+      flushSync(() => {
+        setView_(hash);
+        if (hash === "chat") showConsoleDestination("Console view", kitExtraRef.current);
+        else showConsoleDetails(kitExtraRef.current);
+      });
+    };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
@@ -232,7 +304,11 @@ export default function App() {
   const nav = [...BASE_NAV, ...extraNav];
   const page = FULL_PAGES.includes(view) ? view : null;
   const current = page ? "agent" : nav.some((n) => n.id === view) ? view : "chat"; // a hash for a page that is not open falls back to the chat
-  const select = (id) => { setView_(id); try { window.history.replaceState(null, "", `#${id}`); } catch { /* ignore */ } };
+  // Every existing tab lives in Details, including an initial Console -> Run history click.
+  const select = (id, history = "replace") => {
+    setView_(id); try { window.history[`${history}State`](null, "", `#${id}`); } catch { /* ignore */ }
+    if (id !== "chat") showConsoleDetails(kitExtraRef.current);
+  };
   // Saved divider widths re-apply when the agent page mounts.
   useEffect(() => {
     try {
@@ -252,6 +328,10 @@ export default function App() {
   const personas = info?.personas || ["standard", "premium"];
   const result = uc ? results[resultKey(uc.id, vertical, persona, mode)] : null;
   const evRun = result?.ok ? result.body.run : null;
+  const consoleRun = prepareConsoleRun(result);
+  const runKey = useConsoleRunKey(result);
+  const revealRun = consoleRun.run;
+  const consoleLive = useRevealedHops({ hops: revealRun?.hops || [], runKey, holds: "terminal" });
   // The Why line above the evidence tabs: how the turn that made this run chose its use case, then what the run did (the chat shows the reply only).
   const evTurn = evRun ? [...turns].reverse().find((t) => t.result?.ok && t.result.body.run === evRun) : null;
   const why = evRun && uc ? reasoningOf(evTurn ? { ...evTurn, uc } : { uc, how: "picked" }, evRun) : null;
@@ -280,31 +360,39 @@ export default function App() {
 
   const patchTurn = (id, patch) => setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   // One run of use case `u`. `turn` (optional) is the chat exchange it answers; `who` overrides the persona when the use case names one.
+  const sendBusy = useRef(false);
   const startRun = async (u, turn = null, who = persona) => {
-    if (!u || running) return;
+    // Latch ahead of React's busy render: two preset clicks in one task cannot dispatch two runs.
+    if (!u || sendBusy.current) return;
+    sendBusy.current = true;
     const mine = ++runSeq.current;
     const key = resultKey(u.id, vertical, who, mode);
     const tid = turn ? ++turnSeq.current : null;
     if (turn) setTurns((ts) => [...ts, { id: tid, uc: u, vertical, status: "running", ...turn }]);
     setRunning(true);
-    try { window.dispatchEvent(new CustomEvent("ma:run-start")); } catch { /* no window events */ }
-    // A typed or chip turn tells the server what was said and which brain actually picked the use case ("llama" only when llama.cpp did;
-    // a fallback is "scripted"). A picked or previewed run sends neither.
-    const typed = turn && turn.how !== "picked" ? { said: String(turn.said).slice(0, 400), brain: turn.how === "llm" ? "llama" : "scripted" } : {};
-    const res = await postJson(`/api/run/${encodeURIComponent(u.id)}`, { vertical, persona: who, ...typed }, { traceparent: newTraceparent() }).catch(() => ({ ok: false, status: 0, body: { error: "network", detail: "The server did not answer. Is it running?" } }));
-    if (mine !== runSeq.current) return; // a Reset or a newer run took over
-    setRunning(false);
-    try { window.dispatchEvent(new CustomEvent("ma:run-end", { detail: { ok: res.status !== 0 } })); } catch { /* no window events */ }
-    // Real runs as the person: no sign-in yet opens the Sign in dialog, and the run goes again once it succeeds.
-    if (res.status === 401 && res.body?.error === "sign_in_required") { pendingRun.current = { u, turn: turn ? { said: turn.said, how: turn.how, source: turn.source } : null, who }; setSignOpen(true); }
-    setResults((r) => ({ ...r, [key]: res }));
-    setRunCount((n) => n + 1);
-    if (tid) patchTurn(tid, { status: "done", result: res });
-    if (res.ok) {
-      setLast({ run: res.body.run, ucId: u.id });
-      setSelHop(focusHop(res.body.run));
-      if (res.body.run.kind !== "live" && Object.hasOwn(EXTRAS, u.opens)) setOpened((o) => ({ ...o, [u.opens]: { run: res.body.run, uc: u } }));
-    }
+    try {
+      try { window.dispatchEvent(new CustomEvent("ma:run-start")); } catch { /* no window events */ }
+      // A typed or chip turn tells the server what was said and which brain actually picked the use case ("llama" only when llama.cpp did;
+      // a fallback is "scripted"). A picked or previewed run sends neither.
+      const typed = turn && turn.how !== "picked" ? { said: String(turn.said).slice(0, 400), brain: turn.how === "llm" ? "llama" : "scripted" } : {};
+      const res = await postJson(`/api/run/${encodeURIComponent(u.id)}`, { vertical, persona: who, ...typed }, { traceparent: newTraceparent() }).catch(() => ({ ok: false, status: 0, body: { error: "network", detail: "The server did not answer. Is it running?" } }));
+      if (mine !== runSeq.current) return; // a Reset or a newer run took over
+      setRunning(false);
+      try { window.dispatchEvent(new CustomEvent("ma:run-end", { detail: { ok: res.status !== 0 } })); } catch { /* no window events */ }
+      // Real runs as the person: no sign-in yet opens the Sign in dialog, and the run goes again once it succeeds.
+      if (res.status === 401 && res.body?.error === "sign_in_required") { pendingRun.current = { u, turn: turn ? { said: turn.said, how: turn.how, source: turn.source } : null, who }; setSignOpen(true); }
+      setResults((r) => ({ ...r, [key]: res }));
+      setRunCount((n) => n + 1);
+      if (tid) patchTurn(tid, { status: "done", result: res });
+      if (res.ok) {
+        setLast({ run: res.body.run, ucId: u.id });
+        setSelHop(focusHop(res.body.run));
+        if (res.body.run.kind !== "live" && Object.hasOwn(EXTRAS, u.opens)) setOpened((o) => ({ ...o, [u.opens]: { run: res.body.run, uc: u } }));
+      } else if (res.status !== 401 && turn?.said && !draftRef.current) {
+        // Keep a failed message available for correction. Nothing retries it implicitly.
+        setDraft(turn.said);
+      }
+    } finally { if (mine === runSeq.current) sendBusy.current = false; }
   };
   const run = () => startRun(uc, { said: `Run ${uc?.id} (picked from the list)`, how: "picked" });
 
@@ -326,7 +414,7 @@ export default function App() {
     startRun(u, { said, how: m.how, source, brainNote }, who);
   };
   const say = async (text, source) => {
-    if (busy) return;
+    if (busy || sendBusy.current) return;
     const said = String(text).slice(0, 400);
     if (stub) return answer(said, source, null);
     if (cfg.brain !== "llama") return answer(said, source, matchPrompt(said, prompts));
@@ -369,23 +457,67 @@ export default function App() {
     loadMode();
   };
 
-  // Reset: the server clears this workspace's mode and runs; results, the chat, extra pages and the diagram go back to the start.
+  // Reset invalidates this entire interaction generation before its first await. An older request, sign-in
+  // completion or server reset can never clear a newer run or replay a cleared Real request.
   const reset = useCallback(async () => {
-    runSeq.current += 1;
+    const mine = ++runSeq.current;
+    pendingRun.current = null;
+    sendBusy.current = false;
+    setSignOpen(false);
     dropPick();
     setRunning(false);
-    const ok = await resetWorkspace().catch(() => false);
-    setResults({}); setOpened({}); setLast(null); setTurns([]); setSelHop(null); setRunCount((n) => n + 1); setModeMsg("");
+    setResults({}); setOpened({}); setLast(null); setTurns([]); setDraft(""); setSelectedId(null); setSelHop(null); setRunCount((n) => n + 1); setModeMsg("");
     setResetSignal((n) => n + 1);
     try { window.dispatchEvent(new CustomEvent("ma:reset")); } catch { /* no window events */ }
     if (viewFromHash().startsWith(EXTRA_PREFIX)) select("chat");
+    const ok = await resetWorkspace().catch(() => false);
+    if (mine !== runSeq.current) return;
     await loadMode();
+    if (mine !== runSeq.current) return;
     if (realLevel === "full") loadSignin();
     setResetMsg(ok ? "Reset: your workspace's runs, results, the chat, extra pages and the diagram are back to the start." : "Reset failed on the server; the view was cleared anyway.");
   }, [loadMode, loadSignin, realLevel]);
 
-  // Story: the toggle hands the view over; Exit in the Story bar goes back to Demo, remembers it, and drops ?story=1 from the address so a reload stays in Demo.
-  const onStoryView = useCallback((on) => setStoryOn(on), []);
+  const newChat = useCallback(() => {
+    ++runSeq.current;
+    pendingRun.current = null;
+    sendBusy.current = false;
+    setSignOpen(false);
+    dropPick();
+    setRunning(false);
+    setTurns([]); setDraft(""); setSelectedId(null); setSelHop(null);
+  }, []);
+
+  const onConsoleView = useCallback((nextView, extra) => { setConsoleView(nextView); setKitExtra(extra); }, []);
+  const routeConsoleControls = (node) => {
+    const visit = (child) => {
+      if (!React.isValidElement(child)) return child;
+      if (child.type === ViewSwitch) return React.cloneElement(child, { onSwitch: () => {
+        const toDetails = child.props.label === "Show details";
+        const previous = viewFromHash();
+        const route = toDetails ? (previous === "chat" ? "agent" : previous) : (previous === "agent" ? "chat" : previous);
+        // Commit both owners synchronously: Details must never render its Chat panel on #agent.
+        flushSync(() => {
+          setView_(route);
+          child.props.onSwitch?.();
+        });
+        try { window.history[previous === route ? "replaceState" : "pushState"](null, "", `#${route}`); } catch { /* no address bar */ }
+      } });
+      if (child.props?.children) return React.cloneElement(child, {}, React.Children.map(child.props.children, visit));
+      return child;
+    };
+    return React.Children.map(node, visit);
+  };
+  const consoleControls = routeConsoleControls(kitExtra?.node);
+  const consoleSheetControls = routeConsoleControls(kitExtra?.sheet);
+
+  // Story belongs to the existing Details workflow. Selecting Console exits it; neither destination
+  // restores Story afterward from a second, asynchronous view state.
+  const onStoryView = useCallback((on) => {
+    setStoryOn(on);
+    if (on && consoleView !== "details") showConsoleDetails(kitExtra);
+    if (on) select("agent");
+  }, [consoleView, kitExtra]);
   const leaveStory = useCallback(() => {
     try { window.localStorage.setItem(storyKey(STORY_PREFIX), "demo"); } catch { /* not remembered */ }
     try { const u = new URL(window.location.href); if (u.searchParams.has("story")) { u.searchParams.delete("story"); window.history.replaceState(null, "", u); } } catch { /* no address to tidy */ }
@@ -393,13 +525,21 @@ export default function App() {
     setToggleKey((k) => k + 1);
   }, []);
 
+  const onConsoleDestination = useCallback((nextView, extra) => {
+    kitExtraRef.current = extra;
+    onConsoleView(nextView, extra);
+    // The clicked control owns route history; hashchange owns Back/Forward. Never create a history entry in this effect.
+    if (nextView === "console" && storyOn) leaveStory();
+  }, [onConsoleView, storyOn, leaveStory]);
+
   const signedIn = Boolean(signin?.signedIn);
   const afterSignIn = (body) => {
+    const p = pendingRun.current;
+    pendingRun.current = null;
     setSignOpen(false);
     setSignin((s) => ({ ...(s || {}), signedIn: true, user: body.user }));
     setModeMsg(`Signed in with PingOne (pi.flow) as ${body.user?.name || "the demo user"}.`);
-    const p = pendingRun.current; pendingRun.current = null;
-    if (p?.u) startRun(p.u, p.turn, p.who);
+    if (p?.u) startRun(p.u, p.turn, p.who); // Reset clears p, so its late completion cannot replay a run.
   };
   const signOut = async () => { await postJson("/api/signout", {}).catch(() => null); pendingRun.current = null; loadSignin(); setModeMsg("Signed out."); };
   const realTitle = info?.real?.label || "Real";
@@ -422,6 +562,55 @@ export default function App() {
   const verticalSelect = <VerticalSelect vertical={vertical} verticals={verticals} onChange={setVertical} />;
   const lastTurn = shownTurns[shownTurns.length - 1];
   const showHandoff = Boolean(uc && isHandoff(uc) && !evRun);
+  const onConsoleAsk = useCallback((text) => say(text, "preset").then(() => setDraft((current) => current === String(text).slice(0, 400) ? "" : current)), [say]); // clear the submitted preset only when a failed or newer draft has not taken its place
+  const consoleStep = {
+    disabled: !revealRun || !consoleLive.total || consoleLive.revealed >= consoleLive.total,
+    onStep: consoleLive.stepForward,
+    title: consoleLive.playing ? "Pause the automatic reveal and reveal the next entry; sends nothing" : "Reveal one entry from the current run; sends nothing",
+  };
+  const consoleAgent = <AgentColumn agent={cast.castAgent} brand={cast.castBrand} userId={userId} vertical={vertical} verticalLabel={verticalLabel} stub={stub} prompts={prompts} turns={shownTurns}
+    status={busy ? "running" : statusOf(lastTurn)} onSay={say} onHop={onHop} onPreview={preview} running={busy} text={draft} setText={setDraft} step={consoleStep} />;
+  const agentDetail = (slot) => (
+    <div className="agno" data-several={several ? "true" : undefined}>
+      {!presenter && (
+        <Rail storageKey="ma.setup" label="Setup panel" defaultCollapsed>
+          <SetupSidebar onNewChat={newChat} mode={mode} host={cast.castHost} several={several} setSeveral={setSeveral} agent={cast.castAgent}
+            vertical={vertical} verticals={verticals} onVertical={setVertical} sessions={sessions} onSession={pick}
+            brain={cfg.brain} brainInfo={brainInfo} onBrain={(b) => setCfg((c) => ({ ...c, brain: b }))}>
+            <UseCasePicker catalog={catalog} selectedId={selectedId} onPick={pick} failed={!catalog && !!error} keep={several ? isHandoff : null} />
+          </SetupSidebar>
+        </Rail>
+      )}
+      {!presenter && (
+        <div className="col-handle" role="separator" aria-orientation="vertical" aria-label="Resize setup panel" data-side="setup" onPointerDown={onAgnoHandleDown} />
+      )}
+      <div className="work">
+        {slot}
+        {qcOpen ? (
+          <QuickConfig id="quick-config" mode={mode} liveReason={liveReason} realTitle={realTitle} hostedOnly={hostedOnly} onMode={chooseMode} config={cfg}
+            brainInfo={brainInfo} onBrain={(b) => setCfg((c) => ({ ...c, brain: b }))} onRouting={(r) => setCfg((c) => ({ ...c, routing: r }))}
+            onView={(v, s) => setCfg((c) => setView(c, v, s))} onText={(t) => setCfg((c) => ({ ...c, text: t }))} onPresenter={setPresenter}
+            onReset={() => setCfg(cleanConfig(null))} onClose={() => { setQcOpen(false); document.querySelector('[data-testid="qc-open"]')?.focus(); }} />
+        ) : (
+          <EvidenceColumn run={evRun} selHop={selHop} onSelect={setSelHop} config={cfg} onTab={(v) => setCfg((c) => chooseTab(c, v))} onFull={select}
+            vertical={vertical} resetSignal={resetSignal} lastRun={last} real={mode === "live"} uc={uc} catalog={catalog} userId={userId} showHandoff={showHandoff} why={why}>
+            {uc && (
+              <details className="ucpanel" open ref={runRef} data-testid="uc-panel">
+                <summary>Use case {uc.id}: inputs, persona, Run and the raw result</summary>
+                <RunPanel uc={uc} vertical={vertical} verticals={verticals} persona={persona} setPersona={setPersona} personas={personas} onRun={run} running={busy} result={result} mode={mode} />
+              </details>
+            )}
+          </EvidenceColumn>
+        )}
+      </div>
+      {!presenter && <div className="col-handle" role="separator" aria-orientation="vertical" aria-label="Resize control-plane rail" data-side="cp" onPointerDown={onAgnoHandleDown} />}
+      {!presenter && (
+        <Rail storageKey="ma.cp" label="Control plane panel" side="right">
+          <ControlPlaneRail uc={uc} real={mode === "live"} />
+        </Rail>
+      )}
+    </div>
+  );
   return (
     <div className="app" data-presenter={presenter ? "true" : undefined} data-text={cfg.text}>
       <button type="button" className="skip" onClick={() => document.getElementById("main")?.focus()} data-testid="skip">Skip to the main content</button>
@@ -461,7 +650,7 @@ export default function App() {
             onReset={reset}
             showSignIn={mode === "live" && realLevel === "full"}
             signedIn={{ subject: signedIn ? (signin?.user?.name || "demo user") : null, onSignIn: () => setSignOpen(true), onSignOut: signOut }}
-            extra={<><button type="button" aria-expanded={qcOpen} aria-controls={qcOpen && current === "agent" && !page ? "quick-config" : undefined} onClick={() => { setQcOpen((v) => !v); if (page || current !== "agent") select("agent"); }} data-testid="qc-open">Quick Config</button><StoryToggle key={toggleKey} prefix={STORY_PREFIX} onChange={onStoryView} /></>}          >
+            extra={{ node: <>{consoleControls}<button type="button" aria-expanded={qcOpen} aria-controls={qcOpen && current === "agent" && !page && consoleView === "details" ? "quick-config" : undefined} disabled={consoleView !== "details"} onClick={() => { setQcOpen((v) => !v); if (page || current !== "agent") select("agent"); }} data-testid="qc-open">Quick Config</button>{consoleView === "details" && <StoryToggle key={toggleKey} prefix={STORY_PREFIX} onChange={onStoryView} />}</>, sheet: <>{consoleSheetControls}<button type="button" className="tbtn" aria-expanded={qcOpen} disabled={consoleView !== "details"} onClick={() => { setQcOpen((v) => !v); if (page || current !== "agent") select("agent"); }} data-testid="qc-open-sheet">Quick Config</button>{consoleView === "details" && <StoryToggle key={toggleKey} prefix={STORY_PREFIX} onChange={onStoryView} />}</> }}          >
             <ShelfLink url={info?.shelfUrl} headers={() => ({ "x-workspace": workspaceId() })} />
             <VerifyMark id="pingair-airline-lab" headers={() => ({ "x-workspace": workspaceId() })} />
           </TopMenu>
@@ -476,74 +665,46 @@ export default function App() {
         {modeMsg && <p className="notice" role="status" data-testid="mode-msg">{modeMsg}</p>}
       </div>
       <p className="sr-only" role="status" aria-live="polite">{resetMsg}</p>
-      <main className="content" id="main" tabIndex={-1}>
-        <div id={`panel-${current}`} role="tabpanel" aria-labelledby={extraKey ? "tab-more" : `tab-${current}`}>
-          {error && <p className="app-error" role="alert">Could not load the lab ({error}). Is the server running?</p>}
-          {presenter && story && sayIds.length > 0 && (
-            <aside className="say" data-testid="presenter-say" aria-label="Talk track">
-              {story.talkTrack.filter((t) => sayIds.includes(t.id)).map((t) => <p key={t.id}><strong>{t.title}.</strong> {t.say}</p>)}
-            </aside>
-          )}
-          {current === "chat" && (
-            <div className="chatpage" data-testid="chat-page">
-              <AgentColumn agent={cast.castAgent} brand={cast.castBrand} userId={userId} vertical={vertical} verticalLabel={verticalLabel} stub={stub} prompts={prompts} turns={shownTurns}
-                status={busy ? "running" : statusOf(lastTurn)} onSay={say} onHop={(t, n) => { onHop(t, n); select("agent"); }} onPreview={(t) => { preview(t); select("agent"); }} running={busy} />
-            </div>
-          )}
-          {current === "agent" && page && (
-            <FullPageEvidence page={page} onPage={select} onBack={() => select("agent")} catalog={catalog} selectedId={selectedId} failed={!catalog && !!error}
-              onPickRun={(id) => { pick(id); const u = allUc.find((x) => x.id === id); startRun(u, null, personaFor(u) || persona); }}
-              run={evRun} running={running} selHop={selHop} onSelect={setSelHop} verticalSelect={verticalSelect} />
-          )}
-          {current === "agent" && !page && (
-            <div className="agno" data-several={several ? "true" : undefined}>
-              {!presenter && (
-                <Rail storageKey="ma.setup" label="Setup panel" defaultCollapsed>
-                  <SetupSidebar onNewChat={() => { dropPick(); setTurns([]); setSelHop(null); }} mode={mode} host={cast.castHost} several={several} setSeveral={setSeveral} agent={cast.castAgent}
-                    vertical={vertical} verticals={verticals} onVertical={setVertical} sessions={sessions} onSession={pick}
-                    brain={cfg.brain} brainInfo={brainInfo} onBrain={(b) => setCfg((c) => ({ ...c, brain: b }))}>
-                    <UseCasePicker catalog={catalog} selectedId={selectedId} onPick={pick} failed={!catalog && !!error} keep={several ? isHandoff : null} />
-                  </SetupSidebar>
-                </Rail>
-              )}
-              {!presenter && (
-                <div className="col-handle" role="separator" aria-orientation="vertical" aria-label="Resize setup panel" data-side="setup" onPointerDown={onAgnoHandleDown} />
-              )}
-              <div className="work">
-                <AgentColumn agent={cast.castAgent} brand={cast.castBrand} userId={userId} vertical={vertical} verticalLabel={verticalLabel} stub={stub} prompts={prompts} turns={shownTurns}
-                  status={busy ? "running" : statusOf(lastTurn)} onSay={say} onHop={onHop} onPreview={preview} running={busy} />
-                {qcOpen ? (
-                  <QuickConfig id="quick-config" mode={mode} liveReason={liveReason} realTitle={realTitle} hostedOnly={hostedOnly} onMode={chooseMode} config={cfg}
-                    brainInfo={brainInfo} onBrain={(b) => setCfg((c) => ({ ...c, brain: b }))} onRouting={(r) => setCfg((c) => ({ ...c, routing: r }))}
-                    onView={(v, s) => setCfg((c) => setView(c, v, s))} onText={(t) => setCfg((c) => ({ ...c, text: t }))} onPresenter={setPresenter}
-                    onReset={() => setCfg(cleanConfig(null))} onClose={() => { setQcOpen(false); document.querySelector('[data-testid="qc-open"]')?.focus(); }} />
-                ) : (
-                  <EvidenceColumn run={evRun} selHop={selHop} onSelect={setSelHop} config={cfg} onTab={(v) => setCfg((c) => chooseTab(c, v))} onFull={select}
-                    vertical={vertical} resetSignal={resetSignal} lastRun={last} real={mode === "live"} uc={uc} catalog={catalog} userId={userId} showHandoff={showHandoff} why={why}>
-                    {uc && (
-                      <details className="ucpanel" open ref={runRef} data-testid="uc-panel">
-                        <summary>Use case {uc.id}: inputs, persona, Run and the raw result</summary>
-                        <RunPanel uc={uc} vertical={vertical} verticals={verticals} persona={persona} setPersona={setPersona} personas={personas} onRun={run} running={busy} result={result} mode={mode} />
-                      </details>
-                    )}
-                  </EvidenceColumn>
-                )}
-              </div>
-              {!presenter && <div className="col-handle" role="separator" aria-orientation="vertical" aria-label="Resize control-plane rail" data-side="cp" onPointerDown={onAgnoHandleDown} />}
-              {!presenter && (
-                <Rail storageKey="ma.cp" label="Control plane panel" side="right">
-                  <ControlPlaneRail uc={uc} real={mode === "live"} />
-                </Rail>
-              )}
-            </div>
-          )}
-          {current === "runs" && <RunHistory refresh={runCount} />}
-          {current === "diagram" && <DiagramView vertical={vertical} resetSignal={resetSignal} lastRun={last} real={mode === "live"} />}
-          {current === "talk" && (story ? <TalkTrack talk={story.talkTrack} /> : <p className="muted">{error ? "The talk track could not be loaded." : "Loading..."}</p>)}
-          {current === "console" && <PrivilegeConsole catalog={catalog} selectedId={selectedId} onPickScene={(id) => { select("agent"); pick(id); const u = allUc.find((x) => x.id === id); if (u) startRun(u, null, personaFor(u) || persona); }} />}
-          {extraKey && opened[extraKey] && <ExtraPage opens={extraKey} entry={opened[extraKey]} />}
-        </div>
-      </main>
+      <ConsoleViews labId="/pingair-airline/" externalHeader onViewChange={onConsoleDestination}
+        busy={busy} prompts={prompts.filter((p) => routeOf(p.uc || p.id).route !== "Hand off").map((p) => ({ ...p, id: p.id || p.uc }))} usedPrompts={turns.map((t) => t.said).filter(Boolean)}
+        onFill={setDraft} onAsk={onConsoleAsk}
+        agent={consoleAgent}
+        details={(slot) => <main className="content" id="main" tabIndex={-1}>
+          <div id={`panel-${current}`} role="tabpanel" aria-labelledby={extraKey ? "tab-more" : `tab-${current}`}>
+            {error && <p className="app-error" role="alert">Could not load the lab ({error}). Is the server running?</p>}
+            {presenter && story && sayIds.length > 0 && (
+              <aside className="say" data-testid="presenter-say" aria-label="Talk track">
+                {story.talkTrack.filter((t) => sayIds.includes(t.id)).map((t) => <p key={t.id}><strong>{t.title}.</strong> {t.say}</p>)}
+              </aside>
+            )}
+            {current === "chat" && <div className="chatpage" data-testid="chat-page">{slot}</div>}
+            {current === "agent" && page && (
+              <FullPageEvidence page={page} onPage={select} onBack={() => select("agent")} catalog={catalog} selectedId={selectedId} failed={!catalog && !!error}
+                onPickRun={(id) => { pick(id); const u = allUc.find((x) => x.id === id); startRun(u, null, personaFor(u) || persona); }}
+                run={evRun} running={running} selHop={selHop} onSelect={setSelHop} verticalSelect={verticalSelect} />
+            )}
+            {current === "agent" && !page && agentDetail(slot)}
+            {current === "runs" && <RunHistory refresh={runCount} />}
+            {current === "diagram" && <DiagramView vertical={vertical} resetSignal={resetSignal} lastRun={last} real={mode === "live"} />}
+            {current === "talk" && (story ? <TalkTrack talk={story.talkTrack} /> : <p className="muted">{error ? "The talk track could not be loaded." : "Loading..."}</p>)}
+            {current === "console" && <PrivilegeConsole catalog={catalog} selectedId={selectedId} onPickScene={(id) => { select("agent"); pick(id); const u = allUc.find((x) => x.id === id); if (u) startRun(u, null, personaFor(u) || persona); }} />}
+            {extraKey && opened[extraKey] && <ExtraPage opens={extraKey} entry={opened[extraKey]} />}
+          </div>
+        </main>}
+        run={consoleRun.empty ? { hops: [], shown: [], live: consoleLive, selected: null, onSelect: setSelHop, runKey: "", JsonView: Json, mode: null }
+          : { hops: evRun.hops, shown: consoleLive.shown, live: consoleLive, selected: selHop, onSelect: setSelHop, runKey, JsonView: Json, mode: consoleRun.mode }}
+        intro={{ title: `${AIRLINE.name} Agent Console`, summary: "Ask the passenger agent, then inspect the exact requests, responses, decisions and tokens this lab recorded.",
+          steps: [
+            { label: "You ask", text: "Pick a preset to fill Chat and send it, or type your own question and press Send." },
+            { label: "The agent works", text: "The lab matches the request to an airline scene and runs the configured Mock or Real engine." },
+            { label: "Trust is checked", text: "Identity, gateway, authorization and tool steps report only what the run actually recorded." },
+            { label: "You inspect the run", text: "Activity, tokens and Show details expose the same run; no extra evidence is invented." },
+          ],
+          apis: [
+            { term: "Identity and token exchange", description: "Mock uses throwaway locally signed tokens. Stubbed Real tests use recorded token shapes; this page never signs you into a tenant by itself." },
+            { term: "Agent Gateway and MCP", description: "Recorded steps show authorization, delegation and tool calls with their verdicts and trace identifiers." },
+            { term: "Show details", description: "The existing Agent detail page retains its Setup, run inputs, views, Quick Config and run history." },
+          ] }} />
       <SignInDialog isOpen={signOpen} username={signin?.username} onClose={() => { setSignOpen(false); pendingRun.current = null; }} onSignedIn={afterSignIn} />
       <TalkTrackDialog isOpen={talkOpen} onClose={() => setTalkOpen(false)} talk={story?.talkTrack ?? []} />
       <ModeModal mode={mode === null || info === null ? null : mode === "live" ? "real" : "mock"} lines={modeLines} suppress={storyOn} storageKey="ma-mode" />

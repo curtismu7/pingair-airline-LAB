@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { outcomeState } from "../lib";
 import { routeOf } from "../handoff";
 import { Tag } from "./Bits";
@@ -80,8 +80,7 @@ function Starters({ agent, brand, prompts, onSay, stub }) {
   );
 }
 
-export default function AgentColumn({ agent, brand, userId, vertical, verticalLabel, stub, prompts, turns, status, onSay, onHop, onPreview, running }) {
-  const [text, setText] = useState("");
+export default function AgentColumn({ agent, brand, userId, vertical, verticalLabel, stub, prompts, turns, status, onSay, onHop, onPreview, running, text, setText, step }) {
   const endRef = useRef(null);
   // Keep the newest reply in view inside the column's own scroller (never scrollIntoView, which would also scroll the page).
   useEffect(() => {
@@ -116,6 +115,7 @@ export default function AgentColumn({ agent, brand, userId, vertical, verticalLa
         <form className="composer" onSubmit={send}>
           <label className="sr-only" htmlFor="composer-input">Message the agent</label>
           <input id="composer-input" type="text" value={text} maxLength={400} onChange={(e) => setText(e.target.value)} placeholder={stub ? "No demo pack for this vertical yet" : "Enter prompt and push send"} autoComplete="off" data-testid="composer-input" />
+          {step && <button type="button" className="secondary" aria-disabled={step.disabled ? "true" : undefined} title={step.title} onClick={() => { if (!step.disabled) step.onStep(); }} data-testid="composer-step">Step</button>}
           <button type="submit" className="primary" aria-disabled={running || !text.trim() ? "true" : undefined} data-testid="composer-send">Send</button>
         </form>
       </div>

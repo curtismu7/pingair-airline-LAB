@@ -80,7 +80,7 @@ describe("Agno layout: setup sidebar, agent column, evidence column", () => {
     await boot();
     const bar = document.querySelector(".shell-bar");
     expect(within(bar).getByRole("heading", { level: 1 }).textContent).toBe(`${AIRLINE.name} — Privilege in One Demo`);
-    for (const id of ["nav", "top-menu", "qc-open", "reset", "presenter", "theme-select"]) expect(within(bar).getByTestId(id)).toBeTruthy();
+    for (const id of ["nav", "top-menu", "qc-open", "reset", "presenter", "view-menu"]) expect(within(bar).getByTestId(id)).toBeTruthy();
     expect(screen.queryByTestId("banner")).toBeNull();
     expect(bar.nextElementSibling.getAttribute("data-testid")).not.toBe("banner");
     expect(bar.nextElementSibling.matches(".banner")).toBe(false);

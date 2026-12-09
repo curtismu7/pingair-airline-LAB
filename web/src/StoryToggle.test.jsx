@@ -61,6 +61,6 @@ test("the choice persists: a reload with Story remembered shows the bar again, a
 test("Demo mode is unchanged with Story off: the same header controls render around the toggle", async () => {
   await boot();
   expect(screen.getByTestId("qc-open")).toBeTruthy();
-  expect(screen.getByTestId("mode-select")).toBeTruthy();
+  expect(screen.getByTestId("mode-mock")).toBeTruthy();
   expect(screen.queryByTestId("story-simulated")).toBeNull();
 });

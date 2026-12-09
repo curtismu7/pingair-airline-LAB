@@ -45,7 +45,8 @@ test('customer.config.json is git-ignored, and its example only sets the two cas
 
 test('no shipped text names a real customer, company or tenant', () => {
   const skip = new Set(['node_modules', 'dist', '.git', '.data', 'package-lock.json', '.env', 'customer.config.json']); // git-ignored files (local settings: the e2e screenshots are binary; .env holds this Mac's host names)
-  const allowed = { 'docker-compose.yml': ['local.ping-devops.com'], // the shared lab proxy host: the default LAB_ALLOWED_HOSTS (pingair-airline.local...) and MA4's extra_hosts entry; no real tenant or customer
+  const allowed = { 'web/src/agent-run/EvidenceColumn.jsx': ['ping-devops'], // vendored kit documentation of its lab-proxy path convention; no real tenant or customer
+    'docker-compose.yml': ['local.ping-devops.com'], // the shared lab proxy host: the default LAB_ALLOWED_HOSTS (pingair-airline.local...) and MA4's extra_hosts entry; no real tenant or customer
     'server/src/a2a.js': ['local\\.ping-devops\\.com'],   // the A2A endpoint may be the shared lab proxy (the regex that recognises that host)
     'docs/HANDOFF-2026-11-21.md': ['local.ping-devops.com'],   // the 2026-11-21 handoff names the proxy host it ran behind
     'video/test_onscreen_mask.py': ['cmuir-gw-lb.corp.invalid', '"cmuir"'],   // fixtures for the on-screen leak detector: made-up values it must catch
@@ -117,9 +118,11 @@ test('the pre-commit hook runs gitleaks on the staged files and is wired by npm 
   assert.match(JSON.parse(read('package.json')).scripts.prepare, /core\.hooksPath \.githooks/);
 });
 
-test('step 2: the web workspace is a Vite + React app with vitest, ReactFlow and no other runtime dependency', () => {
+test('step 2: the web workspace is a Vite + React app with vitest, ReactFlow and only the Console kit\'s two exact runtime dependencies', () => {
   const w = JSON.parse(read('web/package.json'));
-  assert.deepEqual(Object.keys(w.dependencies).sort(), ['@xyflow/react', 'react', 'react-dom']);
+  assert.deepEqual(Object.keys(w.dependencies).sort(), ['@xyflow/react', 'elkjs', 'motion', 'react', 'react-dom']);
+  // Required by shared/diagram-kit/animation/ArrowAnimation.jsx and the shared Console, pinned exactly for the byte-verified kit.
+  assert.equal(w.dependencies.elkjs, '0.12.2'); assert.equal(w.dependencies.motion, '14.14.0');
   assert.equal(w.scripts.test, 'vitest run'); assert.equal(w.scripts.build, 'vite build');
   for (const f of ['index.html', 'vite.config.js', 'src/main.jsx', 'src/App.jsx', 'src/app.css', 'src/styles/standalone-ui.css']) assert.ok(fs.existsSync(path.join(root, 'web', f)), f);
   assert.match(read('web/vite.config.js'), /5602/); assert.ok(!/5173|8080/.test(read('web/vite.config.js')));
@@ -141,7 +144,8 @@ test('step 2: the app CSS follows the CSS standard (tokens only, no theme media 
 test('step 2: the web source has no outbound URL, no eval/Function, no raw HTML injection and no colour literal in components', () => {
   const dir = path.join(root, 'web/src');
   const files = [];
-  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory() && e.name !== 'diagram-kit' && e.name !== 'story') walk(f); else if (e.name !== 'diagram-kit' && e.name !== 'story' && /\.(jsx?|css)$/.test(e.name) && !/\.test\./.test(e.name) && e.name !== 'standalone-ui.css' && e.name !== 'testFixtures.js' && e.name !== 'testSetup.js' && f !== path.join(dir, 'evidence/fixtures.js') && f !== path.join(dir, 'top-menu/TopMenu.jsx') && f !== path.join(dir, 'top-menu/top-menu.css')) files.push(f); } }; // the vendored shared TopMenu carries the family's Shelf/Help links and is pinned by hash; web/src/diagram-kit is the vendored diagram kit; web/src/story is the vendored Story engine, pinned by web/src/story/story.sha256 (the overlay draws its bubbles with innerHTML on purpose)
+  const vendored = new Set(['agent-run', 'diagram-kit', 'story', 'evidence', 'top-menu', 'error-boundary']);
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory() && !vendored.has(e.name)) walk(f); else if (!vendored.has(e.name) && /\.(jsx?|css)$/.test(e.name) && !/\.test\./.test(e.name) && e.name !== 'standalone-ui.css' && e.name !== 'testFixtures.js' && e.name !== 'testSetup.js') files.push(f); } }; // all six pinned shared-kit folders are checked byte-for-byte separately; each kit owns its own spec/docs links while the lab's source keeps the stricter no-link/no-HTML rule
   walk(dir);
   assert.ok(files.length >= 10);
   for (const f of files) {

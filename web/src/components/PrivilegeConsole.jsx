@@ -5,7 +5,7 @@ import { CONSOLE_TREE } from "./consoleTree";
 // area (lab-invented teaching fields), with the scene buttons that demo it.
 export default function PrivilegeConsole({ catalog, onPickScene, selectedId }) {
   return (
-    <section className="pconsole" aria-label="Privilege Console walkthrough" data-testid="console-view">
+    <section className="pconsole" aria-label="Privilege Console walkthrough" data-testid="privilege-console-view">
       <h2 className="panel__title">Privilege Console — where the features live</h2>
       <p className="muted">Mock of the admin surface. Each panel names the console fields and links to the scene that demos it.</p>
       <div className="pconsole__grid">

@@ -1,5 +1,6 @@
 // Small, hand-written API answers for the web tests. The shapes match what server/src/app.js sends (the server tests pin those shapes).
 import { AIRLINE } from "./brand/airlineBrand.js";
+import { TRACK_LABELS } from "../../shared/trackLabels.js";
 const uc = (over) => ({
   id: "MA1", track: "foundations", title: "The passenger books — MCP through one front door", buyerStory: "The passenger chat agent needs booking, baggage and loyalty tools through ONE address — the Privilege gateway.",
   pingOneSolution: "The gateway fronts aggregate MCP servers with OAuth 2.1 + PKCE via PingOne; the tool list is filtered to what this caller may use.",
@@ -22,6 +23,7 @@ export const USECASES = [
   uc({ id: "MA11", title: "The auditor asks Elasticsearch — evidence by marker", track: "demo", needs: ["gw", "privilege"], primaryTool: "get_itinerary", trigger: { type: "chip", text: "prove it in elasticsearch" } }),
 ];
 export const TRACK_ORDER = ["foundations", "controls", "a2a", "nhi", "hitl", "demo", "attacks"];
+export const PROMPTS = USECASES.map((u) => ({ uc: u.id, id: u.id, text: u.trigger.text, title: u.title, track: u.track, category: TRACK_LABELS[u.track], expectedOutcome: u.expectedOutcome, route: "Here" }));
 export const catalog = (vertical = "airlines") => ({
   schema: "meridian-air-usecases/1", vertical, pack: ["airlines", "banking", "healthcare", "retail"].includes(vertical) ? "full" : "stub", total: USECASES.length, meta: {},
   tracks: TRACK_ORDER.map((t) => { const items = USECASES.filter((u) => u.track === t); return { track: t, count: items.length, usecases: items }; }).filter((t) => t.count),
@@ -144,6 +146,7 @@ export function mockApi(state = {}) {
     if (path === "/api/story") return query.get("vertical") === "government" ? json(501, { error: "vertical_stub" }) : json(200, STORY);
     if (path === "/api/captions") return json(200, CAPTIONS);
     if (path === "/api/usecases") return json(200, catalog(query.get("vertical") || "banking"));
+    if (path === "/api/prompts") return json(200, { vertical: query.get("vertical") || "airlines", prompts: ["airlines", "banking", "healthcare", "retail"].includes(query.get("vertical") || "airlines") ? PROMPTS : [] });
     if (path === "/api/mode" && method === "GET") return json(200, { workspace: "w-test", mode: s.mode, modes: ["mock", "live"], live: s.live, liveReason: s.live === "allowed" ? null : s.liveReason });
     if (path === "/api/mode" && method === "POST") {
       const body = JSON.parse(opts.body);

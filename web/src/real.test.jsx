@@ -17,7 +17,7 @@ const boot = async (state = {}) => {
   await userEvent.setup().click(screen.getByTestId("nav-agent"));
   await screen.findByTestId("uc-MA1");
   const u = userEvent.setup();
-  await u.selectOptions(screen.getByTestId("mode-select"), "real");
+  await u.click(screen.getByTestId("mode-real"));
   await waitFor(() => expect(screen.getByTestId("mode").textContent).toMatch(/Mode: live \(real: sign-in, token exchange, Agent Gateway\)/));
   return u;
 };
@@ -42,7 +42,9 @@ describe("the Sign in modal (pi.flow only)", () => {
     await u.type(pw, PASSWORD);
     await u.click(within(dlg).getByTestId("signin-submit"));
     await waitFor(() => expect(screen.queryByTestId("signin-dialog")).toBeNull());
-    expect(screen.getByTestId("who").textContent).toMatch(/lab-demo-user/);
+    const modal = screen.queryByTestId("mode-modal-ok");
+    if (modal) await u.click(modal);
+    expect((await screen.findByTestId("who")).textContent).toMatch(/lab-demo-user/);
     const posts = api.calls.filter((c) => c.path === "/api/signin" && c.method === "POST");
     expect(posts).toHaveLength(1); expect(posts[0].body).toEqual({ password: PASSWORD });
     expect(api.calls.every((c) => c.url.startsWith("/api/")), "every call goes to this lab's own server: no redirect, no other origin").toBe(true);
@@ -71,6 +73,7 @@ describe("the Sign in modal (pi.flow only)", () => {
     await u.click(screen.getByTestId("signin-submit"));
     await waitFor(() => expect(screen.getByTestId("outcome").textContent).toBe("REAL_PERMIT"));
     expect(api.calls.filter((c) => c.path === "/api/run/MA1")).toHaveLength(2);
+    await u.click(screen.getByTestId("who"));
     await u.click(screen.getByTestId("sign-out"));
     await screen.findByTestId("sign-in");
   });
