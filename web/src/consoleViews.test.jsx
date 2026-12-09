@@ -1,11 +1,12 @@
 // PingAir pilot: shared Console first; prepared evidence, presets and the existing real controller.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { loadConfig } from "./quickConfig";
 import { forgetWorkspace, workspaceId } from "./workspace";
-import { FULL_INFO, INFO, mockApi, realBody } from "./testFixtures";
+import { FULL_INFO, INFO, mockApi, realBody, runBody } from "./testFixtures";
+import { diagramCaption } from "./agent-run/TopologyView.jsx";
 
 const seenModes = () => {
   window.sessionStorage.setItem("ma-mode-seen-mock", "1");
@@ -27,11 +28,24 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 // This suite opts into Console; the rest of the suite retains the original Details default.
 vi.stubEnv("VITE_START_VIEW", "console");
 
+const answer = (body) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+const refusedMock = runBody("MA3", { outcome: "DENY", expectedOutcome: "DENY", hops: [
+  { n: 1, from: "browser", to: "idp", kind: "sign-in", title: "Sign-in", label: "Sign-in", verdict: "ok" },
+  { n: 2, from: "bff", to: "authorize", kind: "authorize-decision", title: "Authorize decision", label: "Authorize decision", verdict: "deny" },
+] });
+const heldMock = runBody("MA6", { hops: [
+  { n: 1, from: "browser", to: "idp", kind: "sign-in", title: "Sign-in", label: "Sign-in", verdict: "ok" },
+  { n: 2, from: "bff", to: "authorize", kind: "authorize-decision", title: "Authorize decision", label: "Authorize decision", verdict: "obligation" },
+  { n: 3, from: "authorize", to: "hitl", kind: "step-up", title: "Approval required", label: "Approval required", verdict: "held" },
+  { n: 4, from: "gateway", to: "mcp", kind: "tool-held", title: "Held", label: "Held", verdict: "held" },
+] });
+
 describe("PingAir ConsoleViews integration", () => {
   test("Console is the default: presets fill and auto-submit once and the empty run invents no evidence", async () => {
     const { api, user } = await boot();
     expect(draft().value).toBe("");
     expect(screen.getByTestId("console-empty-run")).toBeTruthy();
+    expect(await screen.findByText("Identity provider (mock)")).toBeTruthy();
     expect(screen.getByTestId("tokens-empty")).toBeTruthy();
     await user.click(screen.getByTestId("console-prompt-MA1"));
     expect(await screen.findByTestId("console-trace-1")).toBeTruthy();
@@ -42,6 +56,47 @@ describe("PingAir ConsoleViews integration", () => {
     expect(runCall.body.said).toBe("book me a seat to Denver on the next flight");
     expect(screen.getByTestId("turn-said").textContent).toBe(runCall.body.said);
     expect(draft().value).toBe(""); // commit, dispatch and clear happened once in the same controlled action
+  });
+
+  test.each([
+    ["ordinary Mock", { runAnswer: (id) => answer(runBody(id)) }, "MA1", ["mcp"], ["tool-dispatched"], null],
+    ["refused Mock", { runAnswer: () => answer(refusedMock) }, "MA3", ["authorize"], ["authorize-decision"], "authorize"],
+    ["held Mock", { runAnswer: () => answer(heldMock) }, "MA6", ["hitl", "mcp"], ["step-up", "tool-held"], null],
+    ["stubbed Real", { mode: "live", live: "allowed", full: true, signedIn: true, info: { ...INFO, ...FULL_INFO }, runAnswer: (id) => answer(realBody(id)) }, "MA2", ["page", "api"], ["token-exchange", "api-call"], null],
+  ])("%s run actors and evidence passports compose with the named diagram", async (_name, state, id, actors, kinds, refused) => {
+    const { user, api } = await boot(state);
+    await screen.findByLabelText("Request flow");
+    await waitFor(() => {
+      for (const actor of ["browser", "bff", "idp", "gateway", "authorize", "mcp"]) expect(screen.getByTestId(`tp-node-${actor}`)).toBeTruthy();
+    });
+    await user.selectOptions(screen.getByTestId("wtt-select"), id);
+    await waitFor(() => expect(api.runBodies).toHaveLength(1));
+    for (const actor of ["gateway", "authorize", ...actors]) expect(await screen.findByTestId(`tp-node-${actor}`)).toBeTruthy();
+    expect(screen.queryByTestId("tp-node-gw")).toBeNull();
+    expect(screen.queryByTestId("tp-node-az")).toBeNull();
+    const hops = api.runBodies.at(-1).run.hops.filter((hop) => hop.verdict !== "skip");
+    for (const hop of hops.filter(({ kind }) => kinds.includes(kind))) {
+      for (const actor of [hop.from, hop.to]) {
+        fireEvent.click(screen.getByTestId(`tp-node-${actor}`).querySelector("button"));
+        const passport = await screen.findByTestId(`dk-passport-${actor}`);
+        expect(within(passport).getByText(diagramCaption(hop), { selector: "button" })).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId("dk-passport-close"));
+      }
+    }
+    if (refused) expect(screen.getByTestId(`tp-node-${refused}`)).toHaveAttribute("data-state", "deny");
+    if (id === "MA1") expect(screen.getByTestId("tp-node-authorize")).toHaveAttribute("data-state", "idle");
+  });
+
+  test("repeated calls on one actual route each stay available in the actor passport", async () => {
+    const response = realBody("MA2");
+    const { user } = await boot({ runAnswer: (id) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(id === "MA2" ? response : runBody(id)) }) });
+    await screen.findByText("Identity provider (mock)");
+    await user.click(await screen.findByTestId("console-prompt-MA2"));
+    await waitFor(() => expect(screen.getByTestId("console-progress-status")).toHaveAttribute("data-state", "complete"));
+    fireEvent.click(screen.getByTestId("tp-node-idp").querySelector("button"));
+    const passport = await screen.findByTestId("dk-passport-idp");
+    expect(within(passport).getByText("Exchange 1: act = agent", { selector: "button" })).toBeInTheDocument();
+    expect(within(passport).getByText("Exchange 2: for the gateway", { selector: "button" })).toBeInTheDocument();
   });
 
   test("Details preserves the existing controls and navigation, and the draft / hop identity on the way back", async () => {
@@ -393,7 +448,7 @@ describe("PingAir ConsoleViews integration", () => {
     expect(draft().value).toBe("");
   });
 
-  test.each(["query", "remembered"])("%s Story starts on Details with its toggle and can exit or follow Console navigation", async (kind) => {
+  test.each(["query", "remembered"])("%s Story intentionally starts its Details walkthrough and can exit or follow Console navigation", async (kind) => {
     if (kind === "remembered") localStorage.setItem("ma.story.view", "story");
     const { user } = await boot({}, kind === "query" ? "/?story=1" : null);
     await screen.findByTestId("story-bar");

@@ -51,7 +51,7 @@ import ViewSwitch from "./agent-run/ViewSwitch.jsx";
 import { AgentSlot } from "./agent-run/AgentSlot.jsx";
 import { useRevealedHops } from "./agent-run/useRevealedHops.js";
 import { Json } from "./components/JsonPane.jsx";
-import { prepareConsoleRun } from "./consoleData.js";
+import { consoleGraphOf, prepareConsoleRun } from "./consoleData.js";
 import TopMenu from "./top-menu/TopMenu.jsx";
 import TalkTrackDialog from "./talk-track/TalkTrackDialog.jsx";
 import "./top-menu/top-menu.css";
@@ -191,6 +191,7 @@ export default function App() {
   const [vertical, setVertical] = useState(resumed?.vertical || "airlines");
   const [persona, setPersona] = useState(resumed?.persona || "standard");
   const [catalog, setCatalog] = useState(null);
+  const [consoleDiagram, setConsoleDiagram] = useState(null);
   const [prompts, setPrompts] = useState([]);
   const [selectedId, setSelectedId] = useState(resumed?.selectedId ?? null);
   const [results, setResults] = useState({});
@@ -259,6 +260,12 @@ export default function App() {
     getJson(`/api/story?vertical=${encodeURIComponent(vertical)}`).then((j) => { if (live) setStory(j); }, (e) => { if (live && e.status !== 501) setError(e.message); });
     return () => { live = false; };
   }, [vertical, info]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    let live = true; // named diagram-studio data: geometry for an empty run, never manufactured evidence
+    setConsoleDiagram(null);
+    getJson(`/api/diagram?vertical=${encodeURIComponent(vertical)}&name=delegation-chain`).then((j) => { if (live) setConsoleDiagram(j); }, (e) => { if (live) setError(`Console diagram: ${e.message}`); });
+    return () => { live = false; };
+  }, [vertical]);
   useEffect(() => {
     let live = true; // a late catalog for a vertical the visitor has already left is dropped
     getJson(`/api/usecases?vertical=${encodeURIComponent(vertical)}`).then((j) => { if (live) setCatalog(j); }, (e) => { if (live) setError(e.message); });
@@ -669,6 +676,7 @@ export default function App() {
         busy={busy} prompts={prompts.filter((p) => routeOf(p.uc || p.id).route !== "Hand off").map((p) => ({ ...p, id: p.id || p.uc }))} usedPrompts={turns.map((t) => t.said).filter(Boolean)}
         onFill={setDraft} onAsk={onConsoleAsk}
         agent={consoleAgent}
+        graph={consoleGraphOf(consoleDiagram, consoleRun.run?.hops || [])}
         details={(slot) => <main className="content" id="main" tabIndex={-1}>
           <div id={`panel-${current}`} role="tabpanel" aria-labelledby={extraKey ? "tab-more" : `tab-${current}`}>
             {error && <p className="app-error" role="alert">Could not load the lab ({error}). Is the server running?</p>}

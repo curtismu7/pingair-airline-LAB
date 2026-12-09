@@ -19,6 +19,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+
+// Mirror TopologyView's disclosed short Console captions without importing JSX into this plain Node driver.
+const captionOf = (hop) => ({ prompt: 'Ask', 'poppy-discovery': 'Discover', par: 'Push', 'redirect-sign-in': 'Sign in', 'code-exchange': 'Token', 'poppy-session-call': 'Signed call', 'agent-reply': 'Answer' }[hop.kind] || hop.title);
 import { AGENT_CLIENT_SECRET, CLIENT_SECRET, DEMO_PASSWORD, DEMO_USERNAME, FAKE_TOKEN, USER_CLIENT_SECRET, fullSettingsFor, settingsFor, startFakePingOne } from '../server/test/fakePingone.js';
 import { REAL_KEYS } from '../server/src/settings.js';
 import { startFakeGateway } from '../server/test/fakeGateway.js';
@@ -69,7 +72,7 @@ try {
   check((await runtimeOf(base)) === 'offline', 'health: the mock instance reports runtime offline');
 
   browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM || undefined });
-  const VIEWPORTS = [[1280, 900, 'desktop'], [375, 800, 'phone']];
+  const VIEWPORTS = [[1600, 900, 'desktop'], [375, 800, 'phone']];
 
   // A page with the watchers every block needs: requests to another origin, page errors, console errors (the deliberate 403/409/501 refusals excepted).
   // The Real-or-mock modal covers the page on a fresh session, so a context starts with it dismissed for both modes unless the block tests the modal itself.
@@ -88,10 +91,59 @@ try {
   // The chat's "what to type" prompt picker runs one scene; its answer lands in the conversation as a new turn (counted, so a reload or an earlier run cannot confuse it).
   const say = async (t, page, id) => {
     const before = await page.getByTestId('turn-answer').count();
+    const answer = page.waitForResponse((r) => r.url() === `${new URL(page.url()).origin}/api/run/${id}` && r.request().method() === 'POST', { timeout: 30000 });
     await t('wtt-select').selectOption(id);
+    const body = await (await answer).json();
     await page.waitForFunction((n) => document.querySelectorAll('[data-testid="turn-answer"]').length > n, before, { timeout: 30000 });
+    return body;
   };
   const lastAnswer = (page) => page.getByTestId('turn-answer').last().innerText();
+  const topologyOf = (page) => page.locator('[data-testid="console-diagram-canvas"] .react-flow__edge');
+  const passportsOf = (passport) => passport.locator('[data-testid="dk-passport-sent"], [data-testid="dk-passport-received"]');
+  const inspectRunTopology = async (page, tag, body, label) => {
+    const run = body?.run;
+    check(Array.isArray(run?.hops), `${tag}: ${label} captured the actual run record`);
+    if (!Array.isArray(run?.hops)) return;
+    await page.waitForFunction(() => ['complete', 'refused', 'held'].includes(document.querySelector('[data-testid="console-progress-status"]')?.getAttribute('data-state')), null, { timeout: 30000 });
+    const hops = run.hops.filter((h) => h.verdict !== 'skip' && h.from && h.to && h.from !== h.to);
+    const edges = topologyOf(page);
+    await page.waitForFunction((n) => document.querySelectorAll('[data-testid="console-diagram-canvas"] .react-flow__edge[data-id^="h"]').length === n, hops.length);
+    const pairs = await edges.evaluateAll((all) => all.map((edge) => {
+      const [, source, target] = /^Edge from (.*?) to (.*?)$/.exec(edge.getAttribute('aria-label'));
+      return { id: edge.getAttribute('data-id'), source, target };
+    }));
+    const expectedPairs = hops.map((h) => ({ id: `h${h.n}`, source: h.from, target: h.to }));
+    check(JSON.stringify(pairs) === JSON.stringify(expectedPairs), `${tag}: ${label} draws one numbered edge per non-skipped hop, in run order`);
+    const expectedCaptions = hops.map((h) => ({ id: `h${h.n}`, text: captionOf(h) }));
+    await page.waitForFunction((expected) => {
+      const actual = [...document.querySelectorAll('[data-testid="console-diagram-canvas"] [data-testid^="dk-label-h"]')].map((label) => ({ id: label.dataset.testid.slice(9), text: label.textContent }));
+      return JSON.stringify(actual) === JSON.stringify(expected);
+    }, expectedCaptions, { timeout: 10000 }).catch(() => {});
+    const routes = await page.locator('[data-testid="console-diagram-canvas"] [data-testid^="dk-label-h"]').evaluateAll((all) => all.map((label) => ({ id: label.dataset.testid.slice(9), text: label.textContent })));
+    check(JSON.stringify(routes) === JSON.stringify(expectedCaptions), `${tag}: ${label} shows only the actual run's numbered route captions${JSON.stringify(routes) === JSON.stringify(expectedCaptions) ? '' : ` (expected ${JSON.stringify(expectedCaptions)}; got ${JSON.stringify(routes)})`}`);
+    const ids = await page.locator('[data-testid="console-diagram-canvas"] [data-testid^="tp-node-"]').evaluateAll((all) => all.map((n) => n.getAttribute('data-testid').slice(8)));
+    const reached = [...new Set(hops.flatMap((h) => [h.from, h.to]))];
+    check(reached.every((id) => ids.includes(id)), `${tag}: ${label} includes every actual hop actor (${reached.join(', ')})`);
+    const states = await page.locator(`[data-testid="tp-node-${reached[0]}"]`).getAttribute('data-state');
+    check(states !== 'idle', `${tag}: ${label} marks an actor the run actually reached`);
+    const refusal = hops.find((h) => h.verdict === 'deny' || h.verdict === 'error');
+    if (refusal) {
+      const refusedAt = refusal.from === refusal.to ? refusal.from : refusal.to;
+      check((await page.getByTestId(`tp-node-${refusedAt}`).getAttribute('data-state')) === 'deny', `${tag}: ${label} marks the actual refused actor ${refusedAt} at hop ${refusal.n}`);
+    }
+    if (reached.includes('mcp') && !reached.includes('authorize')) check((await page.getByTestId('tp-node-authorize').getAttribute('data-state')) === 'idle', `${tag}: ${label} leaves the neutral, unreached Authorize actor idle`);
+    const proof = hops.find((h) => h.to === 'mcp') || hops.find((h) => h.kind === 'api-call') || hops.find((h) => h.kind === 'token-exchange') || hops[0];
+    if (proof) {
+      const destination = page.getByTestId(`tp-node-${proof.to}`);
+      await destination.locator('button').click();
+      const passport = page.getByTestId(`dk-passport-${proof.to}`);
+      await passport.waitFor();
+      const calls = passportsOf(passport).locator('button');
+      check((await calls.allTextContents()).some((text) => text.includes(proof.title)), `${tag}: ${label} opens passport evidence for actual hop ${proof.n} (${proof.kind}) at ${proof.to}`);
+      await page.getByTestId('dk-passport-close').click();
+    }
+    await page.getByTestId('console-diagram-canvas').screenshot({ path: path.join(shots, `${tag}-${label}-run-topology.png`) });
+  };
   const openMenu = async (t) => { await t('menu-button').click(); await t('menu-sheet').waitFor(); };
   const visibleControl = async (t, id) => {
     if (await t(id).isVisible()) return t(id);
@@ -123,16 +175,26 @@ try {
       check((await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) === null, `${tag}: Auto theme sets no data-theme`);
       check((await t('mode-real').getAttribute('aria-disabled')) === 'true', `${tag}: Real is disabled (no PingOne settings): the missing settings alone say so`);
       check(await t('composer-input').isVisible(), `${tag}: the lab opens on the shared Console composer`);
+      await page.getByText('Identity provider (mock)', { exact: true }).waitFor();
+      check((await page.locator('[data-testid="console-diagram-canvas"] .react-flow__node').count()) === 6, `${tag}: the named delegation graph supplies six neutral actors before a run`);
+      check((await t('console-empty-run').count()) === 1 && (await t('tokens-empty').count()) === 1 && (await page.locator('[data-testid^="console-trace-"]').count()) === 0, `${tag}: the zero-hop graph comes with the empty-run note and no invented trace or token`);
+      check((await page.getByText('Personal agent', { exact: true }).count()) === 0 && (await page.getByText('Company API', { exact: true }).count()) === 0, `${tag}: PingAir does not opt into the Poppy-only actor layout`);
+      await page.screenshot({ path: path.join(shots, `${tag}-console.png`), fullPage: false });
+      await t('console-diagram-canvas').screenshot({ path: path.join(shots, `${tag}-diagram.png`) });
       check((await overflow()) <= 0, `${tag}: the Chat page does not scroll sideways (${await overflow()} px)`);
 
-      // Run MA1: the answer lands in the conversation with its verdict.
-      await say(t, page, 'MA1');
+      // Run MA1: the answer and its actual API record land together; the neutral cast is joined to every real hop and passport.
+      const permitBody = await say(t, page, 'MA1');
       check((await lastAnswer(page)).includes('PERMIT'), `${tag}: MA1 answers PERMIT in the chat`);
       check((await t('turn-evidence').count()) >= 1, `${tag}: the answer links to its evidence`);
+      await inspectRunTopology(page, tag, permitBody, 'permit');
+      const refusedBody = await say(t, page, 'MA3');
+      check((await lastAnswer(page)).includes('DENY'), `${tag}: MA3 (the nightly batch) is denied by the rate limit`);
+      await inspectRunTopology(page, tag, refusedBody, 'refusal');
 
       // Agent detail: the setup sidebar (the shared Rail) opens COLLAPSED, expands on a click, and the choice is remembered.
       await t('nav-agent').click(); await t('evidence-count').waitFor();
-      check((await t('evidence-count').innerText()).startsWith('MA1 · 16 hops'), `${tag}: the evidence column names the run (${(await t('evidence-count').innerText()).slice(0, 40)})`);
+      check((await t('evidence-count').innerText()).startsWith('MA3 · 12 hops'), `${tag}: the evidence column names the latest run (${(await t('evidence-count').innerText()).slice(0, 40)})`);
       check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'false', `${tag}: the setup sidebar is collapsed by default`);
       check((await t('uc-MA1').count()) === 1 && !(await t('uc-MA1').isVisible()), `${tag}: collapsed, its picker is not on screen`);
       check((await t('sidebar-toggle').count()) === 0, `${tag}: the old sidebar button is gone`);
@@ -163,9 +225,7 @@ try {
       check((await t('sdp-narrative').innerText()).trim().length > 10, `${tag}: a frame opens its step detail with what happened`);
       if (await t('sdp-notice').count()) check((await t('sdp-notice').textContent()).trim().startsWith('Look at'), `${tag}: the step detail points at the key fact ("Look at ...")`);
 
-      // A refused scene, then the other pages.
-      await t('nav-chat').click(); await say(t, page, 'MA3');
-      check((await lastAnswer(page)).includes('DENY'), `${tag}: MA3 (the nightly batch) is denied by the rate limit`);
+      // The other pages, after the two Console runs and their evidence were already checked.
       await t('nav-runs').click(); await t('history').waitFor();
       check((await t('history-row').count()) >= 2, `${tag}: run history lists the runs (${await t('history-row').count()})`);
       await t('nav-diagram').click(); await page.locator('.react-flow__node').first().waitFor();
@@ -205,7 +265,7 @@ try {
   }
 
   // ---- Full Real against the fakes: sign in through the modal (pi.flow), a Real run, a gateway DENY, then Mock ------------------------------------------------
-  for (const [width, height, name, scheme] of [[1280, 900, 'desktop', 'light'], [375, 800, 'phone', 'dark']]) {
+  for (const [width, height, name] of VIEWPORTS) for (const scheme of ['light', 'dark']) {
     const tag = `full-${name}-${scheme}`;
     fullGw.seen.length = 0; fullP1.seen.length = 0; fullGw.state.behaviour = 'ok';
     const { ctx, page, seen, t, overflow } = await open(fullBase, { width, height, scheme });
@@ -235,8 +295,9 @@ try {
     await page.screenshot({ path: path.join(shots, `${tag}-header.png`), clip: { x: 0, y: 0, width, height: Math.min(260, height) } });
     check(fullP1.seen.some((c) => /authorize|flows/.test(c.url)) && fullP1.seen.some((c) => c.url.endsWith('/as/token')), `${tag}: the fake PingOne saw the pi.flow sign-in and the token call`);
 
-    await say(t, page, 'MA2');
+    const realBody = await say(t, page, 'MA2');
     check(/REAL/.test(await lastAnswer(page)), `${tag}: MA2 answers from a Real run (the verdict says REAL)`);
+    await inspectRunTopology(page, tag, realBody, 'real-permit');
     check(fullGw.seen.some((c) => c.rpc?.method === 'initialize') && fullGw.seen.some((c) => c.rpc?.method === 'tools/call'), `${tag}: the fake gateway saw initialize and tools/call`);
     await t('nav-agent').click(); await t('evidence-count').waitFor();
     const count = await t('evidence-count').innerText();
@@ -253,9 +314,12 @@ try {
     if (tag === 'full-desktop-light') await page.screenshot({ path: path.join(shots, `${tag}.png`), fullPage: false });
 
     // The gateway DENIES the tool call: the chat says so and the evidence shows the refusal.
+    if (await t('extra-view-switch').isVisible()) await t('extra-view-switch').click();
+    else { await openMenu(t); await t('extra-view-switch-sheet').click(); }
     fullGw.state.behaviour = 'deny';
-    await t('nav-chat').click(); await say(t, page, 'MA2');
+    const realRefusal = await say(t, page, 'MA2');
     check(/DENY|denied/i.test(await lastAnswer(page)), `${tag}: a gateway DENY is shown in the chat`);
+    await inspectRunTopology(page, tag, realRefusal, 'real-refusal');
 
     // Back to Mock without a restart.
     await chooseMode(t, page, 'mock');
