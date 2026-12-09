@@ -145,6 +145,8 @@ try {
     await page.getByTestId('console-diagram-canvas').screenshot({ path: path.join(shots, `${tag}-${label}-run-topology.png`) });
   };
   const openMenu = async (t) => { await t('menu-button').click(); await t('menu-sheet').waitFor(); };
+  // The shared shell bar shows the nav links on a desktop and moves them into the Menu sheet on a phone.
+  const go = async (t, id) => { const link = t(`nav-${id}`); if (await link.isVisible()) { await link.click(); } else { await openMenu(t); await t(`sheet-nav-${id}`).click(); } };
   const visibleControl = async (t, id) => {
     if (await t(id).isVisible()) return t(id);
     await openMenu(t);
@@ -193,7 +195,7 @@ try {
       await inspectRunTopology(page, tag, refusedBody, 'refusal');
 
       // Agent detail: the setup sidebar (the shared Rail) opens COLLAPSED, expands on a click, and the choice is remembered.
-      await t('nav-agent').click(); await t('evidence-count').waitFor();
+      await go(t, 'agent'); await t('evidence-count').waitFor();
       check((await t('evidence-count').innerText()).startsWith('MA3 · 12 hops'), `${tag}: the evidence column names the latest run (${(await t('evidence-count').innerText()).slice(0, 40)})`);
       check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'false', `${tag}: the setup sidebar is collapsed by default`);
       check((await t('uc-MA1').count()) === 1 && !(await t('uc-MA1').isVisible()), `${tag}: collapsed, its picker is not on screen`);
@@ -201,7 +203,7 @@ try {
       await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').click();
       check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'true' && await t('uc-MA1').isVisible(), `${tag}: a click expands it and the scenes are listed`);
       check((await page.evaluate(() => localStorage.getItem('ma.setup'))) === '0', `${tag}: the choice is remembered (ma.setup = 0)`);
-      await page.reload(); await t('mode-real').waitFor(); await t('nav-agent').click(); await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').waitFor();
+      await page.reload(); await t('mode-real').waitFor(); await go(t, 'agent'); await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').waitFor();
       check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'true', `${tag}: an explicit expand survives a reload`);
       await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').click();
       check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'false' && (await page.evaluate(() => localStorage.getItem('ma.setup'))) === '1', `${tag}: and collapsing is remembered too`);
@@ -226,16 +228,16 @@ try {
       if (await t('sdp-notice').count()) check((await t('sdp-notice').textContent()).trim().startsWith('Look at'), `${tag}: the step detail points at the key fact ("Look at ...")`);
 
       // The other pages, after the two Console runs and their evidence were already checked.
-      await t('nav-runs').click(); await t('history').waitFor();
+      await go(t, 'runs'); await t('history').waitFor();
       check((await t('history-row').count()) >= 2, `${tag}: run history lists the runs (${await t('history-row').count()})`);
-      await t('nav-diagram').click(); await page.locator('.react-flow__node').first().waitFor();
+      await go(t, 'diagram'); await page.locator('.react-flow__node').first().waitFor();
       check((await overflow()) <= 0, `${tag}: the diagram page does not scroll sideways`);
       if (await t('talk-track-toggle').isVisible()) { // the toggle sits in the Menu sheet on a phone
         await t('talk-track-toggle').click(); await t('talk-track').waitFor();
         check((await overflow()) <= 0, `${tag}: the talk track dialog does not scroll sideways`);
         await page.keyboard.press('Escape'); await t('talk-track').waitFor({ state: 'hidden' });
       }
-      if (tag === 'mock-desktop-light' || tag === 'mock-phone-dark') { await t('nav-agent').click(); await page.screenshot({ path: path.join(shots, `${tag}.png`), fullPage: false }); }
+      if (tag === 'mock-desktop-light' || tag === 'mock-phone-dark') { await go(t, 'agent'); await page.screenshot({ path: path.join(shots, `${tag}.png`), fullPage: false }); }
       check(seen.external.length === 0, `${tag}: the browser made no request to another origin (${seen.external.length})`);
       check(seen.errors.length === 0, `${tag}: no console error (${seen.errors.slice(0, 2).join(' | ')})`);
       await ctx.close();
@@ -291,7 +293,7 @@ try {
     // Measure the actual account action, never a hidden desktop control's empty rectangle.
     const overlap = await identity.evaluate((identity) => {
       const slot = identity.getBoundingClientRect();
-      const nav = [...document.querySelectorAll('[data-testid="nav"] button, [data-testid^="sheet-nav-"]')].filter((b) => b.getBoundingClientRect().width && b.offsetWidth);
+      const nav = [...document.querySelectorAll('[data-testid^="nav-"], [data-testid^="sheet-nav-"]')].filter((b) => b.getBoundingClientRect().width && b.offsetWidth);
       return nav.filter((b) => { const r = b.getBoundingClientRect(); return r.left < slot.right && r.right > slot.left && r.top < slot.bottom && r.bottom > slot.top; }).map((b) => b.textContent.trim());
     });
     check(overlap.length === 0, `${tag}: the signed-in identity does not sit on top of the navigation (${overlap.join(', ') || 'none'})`);
@@ -302,7 +304,7 @@ try {
     check(/REAL/.test(await lastAnswer(page)), `${tag}: MA2 answers from a Real run (the verdict says REAL)`);
     await inspectRunTopology(page, tag, realBody, 'real-permit');
     check(fullGw.seen.some((c) => c.rpc?.method === 'initialize') && fullGw.seen.some((c) => c.rpc?.method === 'tools/call'), `${tag}: the fake gateway saw initialize and tools/call`);
-    await t('nav-agent').click(); await t('evidence-count').waitFor();
+    await go(t, 'agent'); await t('evidence-count').waitFor();
     const count = await t('evidence-count').innerText();
     check(/^MA2 · 9 hops · REAL$/.test(count), `${tag}: the evidence column says "${count}" (nine hops, all Real)`);
     await t('hops-toggle').click();
@@ -327,7 +329,7 @@ try {
     // Back to Mock without a restart.
     await chooseMode(t, page, 'mock');
     const gwBefore = fullGw.seen.length;
-    await t('nav-chat').click(); await say(t, page, 'MA1');
+    await go(t, 'chat'); await say(t, page, 'MA1');
     check((await t('mode').innerText()).includes('Mode: mock') && (await t('banner').count()) === 0 && fullGw.seen.length === gwBefore, `${tag}: back in Mock without a restart: a run makes no call to the gateway`);
     check(seen.external.length === 0, `${tag}: the browser made no request to another origin (${seen.external.length})`);
     check(seen.errors.length === 0, `${tag}: no console error (${seen.errors.slice(0, 2).join(' | ')})`);
