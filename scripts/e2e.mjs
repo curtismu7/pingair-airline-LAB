@@ -82,7 +82,7 @@ try {
     page.on('pageerror', (e) => seen.errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/status of (403|409|501)/.test(m.text())) seen.errors.push(m.text()); });
     await page.goto(`${origin}/`);
-    await page.getByTestId('mode-select').waitFor();
+    await page.getByTestId('mode-real').waitFor({ state: 'attached' });
     return { ctx, page, seen, t: (id) => page.getByTestId(id), overflow: () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) };
   }
   // The chat's "what to type" prompt picker runs one scene; its answer lands in the conversation as a new turn (counted, so a reload or an earlier run cannot confuse it).
@@ -92,6 +92,17 @@ try {
     await page.waitForFunction((n) => document.querySelectorAll('[data-testid="turn-answer"]').length > n, before, { timeout: 30000 });
   };
   const lastAnswer = (page) => page.getByTestId('turn-answer').last().innerText();
+  const openMenu = async (t) => { await t('menu-button').click(); await t('menu-sheet').waitFor(); };
+  const visibleControl = async (t, id) => {
+    if (await t(id).isVisible()) return t(id);
+    await openMenu(t);
+    return t(`sheet-${id}`);
+  };
+  const chooseMode = async (t, page, value) => {
+    const button = await visibleControl(t, `mode-${value}`);
+    await button.click();
+    await page.waitForFunction((mode) => document.querySelector('[data-testid="mode"]').textContent.includes(`Mode: ${mode}`), value === 'real' ? 'live' : value);
+  };
 
   // ---- The mock instance: Chat, Agent detail (collapsed sidebar, evidence tabs), run history, diagram, talk track --------------------------------------------
   for (const [width, height, name] of VIEWPORTS) {
@@ -110,7 +121,8 @@ try {
       check((await t('mode').innerText()).includes('Mode: mock'), `${tag}: the header shows Mode: mock`);
       check(/^Workspace: w-[0-9a-f]{16}$/.test(await t('workspace').innerText()), `${tag}: the header shows the workspace id`);
       check((await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) === null, `${tag}: Auto theme sets no data-theme`);
-      check((await t('mode-real').evaluate((o) => o.disabled)) === true, `${tag}: Real is disabled (no PingOne settings): the missing settings alone say so`);
+      check((await t('mode-real').getAttribute('aria-disabled')) === 'true', `${tag}: Real is disabled (no PingOne settings): the missing settings alone say so`);
+      check(await t('composer-input').isVisible(), `${tag}: the lab opens on the shared Console composer`);
       check((await overflow()) <= 0, `${tag}: the Chat page does not scroll sideways (${await overflow()} px)`);
 
       // Run MA1: the answer lands in the conversation with its verdict.
@@ -127,7 +139,7 @@ try {
       await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').click();
       check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'true' && await t('uc-MA1').isVisible(), `${tag}: a click expands it and the scenes are listed`);
       check((await page.evaluate(() => localStorage.getItem('ma.setup'))) === '0', `${tag}: the choice is remembered (ma.setup = 0)`);
-      await page.reload(); await t('mode-select').waitFor(); await t('nav-agent').click(); await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').waitFor();
+      await page.reload(); await t('mode-real').waitFor(); await t('nav-agent').click(); await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').waitFor();
       check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'true', `${tag}: an explicit expand survives a reload`);
       await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').click();
       check((await page.locator('.rail-wrap--left [data-testid="rail-toggle"]').getAttribute('aria-expanded')) === 'false' && (await page.evaluate(() => localStorage.getItem('ma.setup'))) === '1', `${tag}: and collapsing is remembered too`);
@@ -138,10 +150,10 @@ try {
       check(await t('cp-rail').isVisible(), `${tag}: and opens again`);
       check((await overflow()) <= 0, `${tag}: Agent detail does not scroll sideways (${await overflow()} px)`);
 
-      // The evidence column: Sequence (no tile strip, no progress bar; the boxes on the diagram open the actor card) and Movie reel (frame -> step detail).
+      // The retained Details view supplies the current shared Sequence and Movie reel (actor details, frame -> step detail).
       if (!(await t('evidence-count').innerText()).startsWith('MA1')) await say(t, page, 'MA1');   // the reload cleared the workspace's view
       await t('evtab-sequence').click(); await t('sequence-view').waitFor();
-      check((await page.locator('.sq-actors, .sq-prog').count()) === 0, `${tag}: the Sequence view has no actor-tile strip and no progress bar`);
+      check(await page.locator('.sq-actors').isVisible() && await page.locator('.sq-prog').isVisible(), `${tag}: the retained Details Sequence shows its actor tiles and progress`);
       await t('actor-gateway').click();
       check(await t('actor-card').isVisible(), `${tag}: the Gateway box on the diagram opens its actor card`);
       await page.keyboard.press('Escape');
@@ -167,7 +179,7 @@ try {
     }
   }
 
-  // ---- The hosted build: Real is disabled with a note (a click makes no /api/mode request, no error, the page stays Mock) -------------------------------------
+  // ---- The hosted build: Real is disabled with a note (keyboard activation makes no /api/mode request, no error, the page stays Mock) --------------------
   for (const [width, height, name] of VIEWPORTS) {
     for (const scheme of ['light', 'dark']) {
       const tag = `hosted-${name}-${scheme}`;
@@ -175,15 +187,15 @@ try {
       const modeCalls = []; let watch = false;
       page.on('request', (r) => { if (watch && new URL(r.url()).pathname === '/api/mode') modeCalls.push(`${r.method()} ${r.url()}`); });
       await t('wtt-select').waitFor();
-      await page.waitForFunction(() => document.querySelector('[data-testid="mode-real"]')?.disabled === true);
+      await page.waitForFunction(() => document.querySelector('[data-testid="mode-real"]')?.getAttribute('aria-disabled') === 'true');
       await page.waitForFunction(() => document.querySelector('[data-testid="mode-modal"]')?.textContent.includes('Hosted and simulated'), null, { timeout: 60000 }).catch(() => {});
       check((await t('mode-modal').getAttribute('data-mode')) === 'mock' && (await t('mode-modal').innerText()).includes('Hosted and simulated') && (await t('banner').count()) === 0, `${tag}: the modal says MOCK, hosted and simulated, and the page has no banner`);
       await t('mode-modal-ok').click();
       check(await t('real-hosted-note').isVisible() && (await t('real-hosted-note').innerText()) === 'Mock only on the hosted copy. Run the lab locally for Real.', `${tag}: the note beside Real is shown`);
       watch = true;
-      await t('mode-select').selectOption('real').catch(() => {});
-      check((await t('mode-select').inputValue()) === 'mock', `${tag}: selecting Real is refused and the select stays on mock`);
-      check(modeCalls.length === 0, `${tag}: selecting Real made no /api/mode request (${modeCalls.join(' | ')})`);
+      await t('mode-real').focus(); await page.keyboard.press('Enter');
+      check((await t('mode-mock').getAttribute('aria-pressed')) === 'true' && (await t('mode-real').getAttribute('aria-pressed')) === 'false', `${tag}: the disabled Real button refuses keyboard activation and Mock stays selected`);
+      check(modeCalls.length === 0, `${tag}: keyboard activation of disabled Real made no /api/mode request (${modeCalls.join(' | ')})`);
       check((await t('mode-msg').count()) === 0 && (await t('mode').innerText()).includes('Mode: mock'), `${tag}: no error shown and the page stays Mock`);
       check((await overflow()) <= 0, `${tag}: the shell bar with the note fits the ${width}px viewport`);
       check(seen.external.length === 0, `${tag}: the browser made no request to another origin (${seen.external.length})`);
@@ -197,21 +209,29 @@ try {
     const tag = `full-${name}-${scheme}`;
     fullGw.seen.length = 0; fullP1.seen.length = 0; fullGw.state.behaviour = 'ok';
     const { ctx, page, seen, t, overflow } = await open(fullBase, { width, height, scheme });
-    await page.waitForFunction(() => document.querySelector('[data-testid="mode-real"]')?.disabled === false);
-    await t('mode-select').selectOption('real');
+    await page.waitForFunction(() => document.querySelector('[data-testid="mode-real"]')?.getAttribute('aria-disabled') !== 'true');
+    await chooseMode(t, page, 'real');
     await page.waitForFunction(() => document.querySelector('[data-testid="mode"]').textContent.includes('real: sign-in, token exchange, Agent Gateway'));
-    check(await t('sign-in').isVisible(), `${tag}: Real shows the Sign in button`);
-    await t('sign-in').click(); await t('signin-dialog').waitFor();
+    const signIn = await visibleControl(t, 'sign-in');
+    check(await signIn.isVisible(), `${tag}: Real shows the Sign in button (the phone Menu when the row is compact)`);
+    await signIn.click(); await t('signin-dialog').waitFor();
     check((await t('signin-username').inputValue()) === DEMO_USERNAME && (await t('signin-username').getAttribute('readonly')) !== null, `${tag}: the Sign in modal has the username filled in, read-only`);
     check((await t('signin-password').getAttribute('type')) === 'password', `${tag}: the password field is a password field`);
     await t('signin-password').fill(DEMO_PASSWORD); await t('signin-submit').click();
     await page.getByText('Signed in', { exact: false }).first().waitFor({ timeout: 30000 });
-    // The shared top menu centres the signed-in slot on the bar's top line; the nav tabs live there too, so nothing may overlap them.
-    const overlap = await page.evaluate(() => {
-      const slot = document.querySelector('.top-menu__signin-slot').getBoundingClientRect();
-      return [...document.querySelectorAll('[data-testid="nav"] button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && r.left < slot.right && r.right > slot.left && r.top < slot.bottom && r.bottom > slot.top; }).map((b) => b.textContent.trim());
+    await t('signin-dialog').waitFor({ state: 'detached' });
+    await t('who').waitFor({ state: 'attached' });
+    let identity = t('who');
+    if (!(await identity.isVisible())) { await openMenu(t); identity = t('sheet-sign-out'); }
+    await identity.waitFor({ state: 'visible' });
+    check(await identity.isVisible(), `${tag}: the signed-in identity has a visible account action (${await identity.innerText()})`);
+    // Measure the actual account action, never a hidden desktop control's empty rectangle.
+    const overlap = await identity.evaluate((identity) => {
+      const slot = identity.getBoundingClientRect();
+      const nav = [...document.querySelectorAll('[data-testid="nav"] button, [data-testid^="sheet-nav-"]')].filter((b) => b.getBoundingClientRect().width && b.offsetWidth);
+      return nav.filter((b) => { const r = b.getBoundingClientRect(); return r.left < slot.right && r.right > slot.left && r.top < slot.bottom && r.bottom > slot.top; }).map((b) => b.textContent.trim());
     });
-    check(overlap.length === 0, `${tag}: the signed-in status does not sit on top of the nav tabs (${overlap.join(', ') || 'none'})`);
+    check(overlap.length === 0, `${tag}: the signed-in identity does not sit on top of the navigation (${overlap.join(', ') || 'none'})`);
     await page.screenshot({ path: path.join(shots, `${tag}-header.png`), clip: { x: 0, y: 0, width, height: Math.min(260, height) } });
     check(fullP1.seen.some((c) => /authorize|flows/.test(c.url)) && fullP1.seen.some((c) => c.url.endsWith('/as/token')), `${tag}: the fake PingOne saw the pi.flow sign-in and the token call`);
 
@@ -238,8 +258,7 @@ try {
     check(/DENY|denied/i.test(await lastAnswer(page)), `${tag}: a gateway DENY is shown in the chat`);
 
     // Back to Mock without a restart.
-    await t('mode-select').selectOption('mock');
-    await page.waitForFunction(() => document.querySelector('[data-testid="mode"]').textContent.includes('Mode: mock'));
+    await chooseMode(t, page, 'mock');
     const gwBefore = fullGw.seen.length;
     await t('nav-chat').click(); await say(t, page, 'MA1');
     check((await t('mode').innerText()).includes('Mode: mock') && (await t('banner').count()) === 0 && fullGw.seen.length === gwBefore, `${tag}: back in Mock without a restart: a run makes no call to the gateway`);

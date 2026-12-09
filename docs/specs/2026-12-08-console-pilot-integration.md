@@ -22,6 +22,11 @@ PingAir opens on the published shared Console. Its existing chat controls Mock o
 - **Static conformance boundary:** the pinned checker reads consumer JSX and cannot see `AgentRunLayout`, the evidence column, or `onStartOver` through the `ConsoleViews` composition. PingAir also retains its existing `TopMenu` and `.shell-*` layout rather than replace its approved header for this pilot. Browser behavior is verified independently; these structural findings are not represented as green static checks.
 - **Known upstream phone-diagram limitations:** at 375px, node details are scaled with the topology and are too small for comfortable reading. The diagram-height resize separator can also overlap the Fit View button's pointer hit target; keyboard focus + Enter activates it. These observations come from the pinned kit with unmodified CSS, so this pilot reports rather than locally patches them.
 
+## CI integration remediation (2026-12-09)
+- The privacy guard rejects files in `video/assets` and `.data/e2e-screenshots` regardless of extension, rather than treat every PNG elsewhere as a screenshot. A focused temporary-index test proves both capture paths are caught while the two shipped Ping logo assets are untouched. Required kit assets remain byte-identical.
+- The browser driver uses shipped pingair-owned `AgentColumn` controls and shared header buttons. It verifies a keyboard activation of disabled hosted Real makes no request, Real stubbed sign-in and Mock return still work, and the retained Details Sequence follows its current explicit actor-strip/progress API rather than the outdated absent-widgets assertion. Sign-in geometry checks the actual row or phone-sheet account action, not the other shell's absent sign-in slot; phone mode and sign-in use the shipped `sheet-*` controls. Agent, Evidence and navigation checks remain intact.
+- No spec expansion: this repairs the two CI regressions only. Full tests/build/doctor and real-browser evidence precede exact-diff review and publication.
+
 ## Out of scope
 Live tenant calls, a hand-built Console, changes to the shared kit/source repo, merges, submodule pins, deployment, container actions, unrelated UI redesign.
 
