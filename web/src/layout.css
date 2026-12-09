@@ -253,11 +253,10 @@ details.evwhy > .steps, details.evwhy > .plain, details.evwhy > .muted { margin:
 
 /* Console intro, one column (owner 2026-12-09, demo): title, what the lab does, the four steps, then the API guide link on the left.
    The shared console.css puts the summary and the guide side by side on a desktop; this stacks them until the kit's first-screen
-   change lands (docs/specs/2026-12-08-console-then-details.md, "Diagram size and layout"). Drop this block when the kit does it. */
+   change lands (docs/specs/2026-12-08-console-then-details.md, "Diagram size and layout"). Drop this block when the kit does it.
+   The diagram height cap that sat here is gone: the kit fits the diagram itself now (AI-DEMO-Standalone PR 1236). */
 @media (min-width: 900px) {
   .console-view .console-intro { grid-template-areas: "intro" "summary" "journey" "guide"; grid-template-columns: minmax(0, 1fr); }
   .console-view .console-summary { max-width: none; }
   .console-view .console-api-guide { justify-self: start; }
-  /* The kit fixes the diagram at 280px and its graph fills about 190px of it; the cap brings Send above the fold. */
-  .console-view .console-diagram__canvas { max-height: 200px; }
 }
