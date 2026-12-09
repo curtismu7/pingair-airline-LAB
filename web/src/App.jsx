@@ -662,7 +662,7 @@ export default function App() {
         </main>}
         run={consoleRun.empty ? { hops: [], shown: [], live: consoleLive, selected: null, onSelect: setSelHop, runKey: "", JsonView: Json, mode: null }
           : { hops: evRun.hops, shown: consoleLive.shown, live: consoleLive, selected: selHop, onSelect: setSelHop, runKey, JsonView: Json, mode: consoleRun.mode }}
-        intro={{ title: `${AIRLINE.name} Agent Console`, summary: "Ask the passenger agent, then inspect the exact requests, responses, decisions and tokens this lab recorded.",
+        intro={{ title: `${AIRLINE.name} Agent Console`, summary: "PingAir Airlines runs on AI agents. Pick a scene or chat with the passenger agent, and see how PingOne Privilege decides what each agent may do: the sign-in, the token it receives, what the gateway allows or refuses, and what every tool call returns. In Mock all of it is simulated offline; each step shows the request, response and verdict this lab recorded.",
           steps: [
             { label: "You ask", text: "Pick a preset to fill Chat and send it, or type your own question and press Send." },
             { label: "The agent works", text: "The lab matches the request to an airline scene and runs the configured Mock or Real engine." },

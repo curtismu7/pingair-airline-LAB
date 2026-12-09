@@ -41,6 +41,15 @@ const heldMock = runBody("MA6", { hops: [
 ] });
 
 describe("PingAir ConsoleViews integration", () => {
+  test("the intro says what the lab does under the title, the old how-to sentence is gone, and the API guide follows the four steps", async () => {
+    await boot();
+    const intro = document.querySelector(".console-intro");
+    expect(intro.querySelector(".console-summary").textContent).toMatch(/PingAir Airlines runs on AI agents/);
+    expect(intro.textContent).not.toMatch(/Ask the passenger agent, then inspect/);
+    const order = [...intro.children].map((el) => el.className.split(" ")[0] || el.tagName.toLowerCase());
+    expect(order).toEqual(["console-intro__head", "console-summary", "console-journey", "console-api-guide"]);
+  });
+
   test("Console is the default: presets fill and auto-submit once and the empty run invents no evidence", async () => {
     const { api, user } = await boot();
     expect(draft().value).toBe("");
