@@ -406,11 +406,11 @@ function Canvas({ hops, shown, selected, onSelect, graph, JsonView, futureEdges 
     const now = revealed && members.some((hop) => nowN === hop.n);
     const stroke = fitRoutes ? consoleStroke(visualHop, compact) : stepStroke(visualHop);
     return {
-      // Console shows unrevealed geometry in the neutral idle colour; only a revealed hop can be lit, selected or refused.
+      // Console shows unrevealed geometry dashed and faded in the actor colour; only a revealed hop can be lit, selected or refused.
       id: `h${h.n}`, source: h.from, target: h.to, sourceHandle: `s-${a}`, targetHandle: `t-${b}`, type: "arrow", animated: now && !reduced,
       className: `tp-edge${fitRoutes ? " tp-edge--console" : ""}${now ? " tp-edge--now" : ""}${!revealed ? " tp-edge--future" : ""}${shownRefusal ? " tp-edge--deny" : ""}${!shownRefusal && shownHold ? " tp-edge--warn" : ""}`,
-      style: { "--lane": revealed ? stroke : "var(--console-unused-edge)" }, data: { sag, straight },
-      markerEnd: { type: MarkerType.ArrowClosed, color: revealed ? stroke : "var(--console-unused-edge)" },
+      style: { "--lane": stroke }, data: { sag, straight }, // owner 2026-12-09: arrows carry their actor colour before the run too; dashed and faded still mean "not yet revealed"
+      markerEnd: { type: MarkerType.ArrowClosed, color: stroke },
     };
   });
   const labels = drawn.map(({ h, i, groupHops }, k) => {
