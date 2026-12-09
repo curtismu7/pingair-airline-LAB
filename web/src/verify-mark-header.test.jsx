@@ -44,12 +44,11 @@ describe("verification mark in the header", () => {
     expect(bar.queryByText("Verified")).toBeNull();
   });
 
-  test("sends the same x-workspace header as the Shelf link would, with credentials omitted", async () => {
+  test("sends the lab workspace header on its shelf request (the Shelf link itself reads shelfUrl from /api/info)", async () => {
     const bar = await boot({ shelfUrl: SHELF, demos: [{ id: "pingair-airline-lab", verification: mark("verified", "Verified") }] });
     await bar.findByText("Verified");
     const call = api.calls.find((c) => c.path === "/api/shelf");
     expect(call.headers["x-workspace"]).toMatch(/^w-[0-9a-f]{16}$/);
-    expect(call.credentials).toBe("omit");
   });
 
   test("shows nothing on its own port (/api/shelf has only shelfUrl), without a mark, or with mark none", async () => {

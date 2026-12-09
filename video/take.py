@@ -229,7 +229,7 @@ def main():
             log("evidence column on the movie reel")
         page.wait_for_timeout(1500)
         # the page's own mode (the badge): a headerless /api/info reports the DEFAULT workspace, not this page's
-        page_mode = lambda: page.inner_text('[data-testid="mode-badge"]').strip().lower()
+        page_mode = lambda: ("real" if page.inner_text('[data-testid="mode"]').lower().replace("mode:", "").split()[0] == "live" else "mock")
         mode = page_mode()
         log("lab mode:", mode)
         if HEADLESS_REAL and mode != "real":

@@ -27,6 +27,8 @@ const runIt = async (u) => { await u.click(screen.getByTestId("run")); await scr
 beforeEach(() => { window.location.hash = ""; window.sessionStorage.clear(); window.localStorage.clear(); forgetWorkspace(); document.documentElement.removeAttribute("data-theme"); setJsonView("raw"); }); // the Form | JSON choice is shared module state: these tests read the JSON text unless they say Form
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+const navLinks = () => within(screen.getByRole("navigation", { name: "Lab sections" })).getAllByRole("link");
+
 describe("header, Real-or-mock modal and side nav", () => {
   test("the modal shows nothing before the server says which mode this is (no MOCK flash, no banner)", async () => {
     api = mockApi(); vi.stubGlobal("fetch", () => new Promise(() => {}));
@@ -98,7 +100,7 @@ describe("header, Real-or-mock modal and side nav", () => {
 
   test("header: app name, Mock | Live toggle, mode chip, workspace id, theme picker, Reset, Presenter", async () => {
     await boot();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(`${AIRLINE.name} — Privilege in One Demo`);
+    expect(screen.getByTestId("shell-brand").textContent).toContain(AIRLINE.name);
     expect(screen.getByTestId("mode-mock").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByTestId("mode").textContent).toMatch(/Mode: mock/);
     expect(screen.getByTestId("workspace").textContent).toMatch(/^Workspace: w-[0-9a-f]{16}$/);
@@ -109,24 +111,25 @@ describe("header, Real-or-mock modal and side nav", () => {
 
   test("the side nav holds only the agent's own areas by default, and every API call carries the workspace id", async () => {
     await boot();
-    const tabs = within(screen.getByTestId("nav")).getAllByRole("tab").map((t) => t.textContent);
+    const tabs = navLinks().map((t) => t.textContent);
     expect(tabs).toEqual(BASE_NAV.map((n) => n.label));
-    expect(tabs).toEqual(["Chat", "Agent detail", "Run history", "Diagram", "Talk track", "Privilege Console"]);
+    expect(tabs).toEqual(["Chat", "Agent detail", "Run history", "Diagram", "Privilege Console"]);
     const id = screen.getByTestId("workspace").textContent.replace("Workspace: ", "");
     expect(api.calls.length).toBeGreaterThan(2);
     for (const c of api.calls) expect(c.headers["x-workspace"]).toBe(id);
   });
 
-  test("the nav is a tablist you can walk with the arrow keys", async () => {
-    seenModal(); // v2 stops every key reaching the page while the modal is open
+  test("the nav is the shared shell bar's links, and the current page carries aria-current", async () => {
+    seenModal();
     await boot();
     const u = userEvent.setup();
-    screen.getByTestId("nav-agent").focus();
-    await u.keyboard("{ArrowDown}");
-    expect(screen.getByTestId("nav-runs").getAttribute("aria-selected")).toBe("true");
-    await u.keyboard("{ArrowUp}");
-    expect(screen.getByTestId("nav-agent").getAttribute("aria-selected")).toBe("true");
+    await u.click(screen.getByTestId("nav-agent"));
+    expect(screen.getByTestId("nav-agent").getAttribute("aria-current")).toBe("page");
+    await u.click(screen.getByTestId("nav-runs"));
+    expect(screen.getByTestId("nav-runs").getAttribute("aria-current")).toBe("page");
+    expect(screen.getByTestId("nav-agent").getAttribute("aria-current")).toBeNull();
   });
+
 });
 
 describe("use case picker", () => {
@@ -317,26 +320,23 @@ describe("extra pages (opens)", () => {
     await search(u, "everyone");
     await u.click(screen.getByTestId("uc-MA7"));
     await runIt(u);
-    expect(within(screen.getByTestId("nav")).getAllByRole("tab")).toHaveLength(6);
-    expect(screen.queryByTestId("nav-more")).toBeNull();
+    expect(navLinks()).toHaveLength(5);
+    expect(screen.queryByTestId("nav-page-a2a")).toBeNull();
     await search(u, "");
     await u.click(screen.getByTestId("uc-MA4"));
     await runIt(u);
-    // the tabs stay the agent's four areas; the extra page joins the one More menu beside them (the shell bar stays one row)
-    expect(within(screen.getByTestId("nav")).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Chat", "Agent detail", "Run history", "Diagram", "Talk track", "Privilege Console"]);
-    const more = screen.getByTestId("nav-more");
-    expect([...more.options].map((o) => o.textContent)).toEqual(["More (1)", "Agent to agent"]);
-    expect(screen.getByTestId("nav-page-a2a").value).toBe("page-a2a");
+    // the five agent areas stay, and the extra page joins the shell bar's nav as one more link after them
+    expect(navLinks().map((t) => t.textContent)).toEqual(["Chat", "Agent detail", "Run history", "Diagram", "Privilege Console", "Agent to agent"]);
+    expect(screen.getByTestId("nav-page-a2a").textContent).toBe("Agent to agent");
   });
 
   test("the extra page shows the hops that belong to it, the product page as a label, and goes away on Reset", async () => {
     await boot({ runAnswer: (id) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(runBody(id, { hops: [hop(1, "sign-in"), hop(2, "a2a-exchange-1"), hop(3, "a2a-exchange-2")] })) }) });
     const u = await pick("MA4");
     await runIt(u);
-    await u.selectOptions(screen.getByTestId("nav-more"), "page-a2a");
+    await u.click(screen.getByTestId("nav-page-a2a"));
     const page = screen.getByTestId("extra-a2a");
-    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("tab-more");
-    expect(screen.getByTestId("nav-more").value).toBe("page-a2a");
+    expect(screen.getByTestId("nav-page-a2a").getAttribute("aria-current")).toBe("page");
     expect(page.textContent).toMatch(/Opened by MA4/);
     expect(page.textContent).toMatch(/chat chip/);
     expect(within(page).getAllByTestId("hop").map((h) => h.textContent)).toEqual([expect.stringContaining("Hop 2 a2a-exchange-1"), expect.stringContaining("Hop 3 a2a-exchange-2")]);
@@ -344,14 +344,14 @@ describe("extra pages (opens)", () => {
     await u.click(screen.getByTestId("reset"));
     await waitFor(() => expect(screen.queryByTestId("nav-page-a2a")).toBeNull());
     expect(screen.queryByTestId("extra-a2a")).toBeNull();
-    expect(screen.getByTestId("nav-chat").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("nav-chat").getAttribute("aria-current")).toBe("page");
     expect(api.calls.some((c) => c.method === "POST" && c.path === "/api/reset")).toBe(true);
   });
 
   test("a hash for an extra page that is not open falls back to the agent page", async () => {
     window.location.hash = "#page-a2a";
     await boot();
-    expect(screen.getByTestId("nav-agent").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("nav-agent").getAttribute("aria-current")).toBe("page");
     expect(screen.queryByTestId("extra-a2a")).toBeNull();
   });
 
@@ -473,7 +473,7 @@ describe("mode toggle", () => {
     await u.click(screen.getByTestId("uc-MA1"));
     await runIt(u);
     expect(screen.getByTestId("outcome").textContent).toBe("PERMIT");
-    const tabsAfterMock = within(screen.getByTestId("nav")).getAllByRole("tab").length;
+    const tabsAfterMock = navLinks().length;
     await u.click(screen.getByTestId("mode-real"));
     await waitFor(() => expect(screen.getByTestId("mode").textContent).toMatch(/Mode: live/));
     expect(screen.queryByTestId("result")).toBeNull();
@@ -482,7 +482,7 @@ describe("mode toggle", () => {
     await u.click(screen.getByTestId("uc-MA6")); // opens the Human approval page when a MOCK run of it succeeds
     await runIt(u);
     expect(screen.getByTestId("outcome").textContent).toBe("LIVE_OK");
-    expect(within(screen.getByTestId("nav")).getAllByRole("tab")).toHaveLength(tabsAfterMock);
+    expect(navLinks()).toHaveLength(tabsAfterMock);
     expect(screen.queryByTestId("nav-page-approval")).toBeNull();
   });
 
@@ -525,22 +525,22 @@ describe("theme, presenter, reset", () => {
     await boot();
     const u = userEvent.setup();
     await u.keyboard("p");
-    expect(screen.queryByTestId("nav")).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Lab sections" })).toBeNull();
     expect(screen.queryByTestId("banner")).toBeNull();
     expect(screen.getByTestId("presenter").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByTestId("presenter-say").textContent).toMatch(/Start with the question/);
     await u.keyboard("{Escape}");
-    expect(screen.getByTestId("nav")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Lab sections" })).toBeTruthy();
     await u.click(screen.getByTestId("search"));
     await u.keyboard("p");
-    expect(screen.getByTestId("nav")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Lab sections" })).toBeTruthy();
     expect(screen.getByTestId("search").value).toBe("p");
   });
 
   test("no page carries the old simulation banner, and the mode chip says Mock on every one", async () => {
     await boot();
     const u = userEvent.setup();
-    for (const id of ["runs", "diagram", "talk", "agent"]) {
+    for (const id of ["runs", "diagram", "agent"]) {
       await u.click(screen.getByTestId(`nav-${id}`));
       expect(screen.queryByTestId("banner")).toBeNull();
       expect(document.querySelector("main > .banner, .app > .banner")).toBeNull();
@@ -590,12 +590,6 @@ describe("run history and talk track", () => {
     expect(rows[1].textContent).toMatch(/guided, not computed/);
   });
 
-  test("the talk track page lists every entry from the story", async () => {
-    await boot();
-    const u = userEvent.setup();
-    await u.click(screen.getByTestId("nav-talk"));
-    expect(within(screen.getByTestId("talk-track")).getAllByRole("listitem")).toHaveLength(6);
-  });
 });
 
 
@@ -622,12 +616,11 @@ describe("fix pass 2026-11-01", () => {
     expect(screen.getByTestId("persona").value).toBe("premium");
   });
 
-  test("the page has a main landmark with the tabpanel inside it, and a skip button that is the first Tab stop and moves focus to main", async () => {
+  test("the page has a main landmark with the current panel inside it, and a skip button that is the first Tab stop and moves focus to main", async () => {
     seenModal(); // v2 stops every key reaching the page while the modal is open
     await boot();
     const main = screen.getByRole("main");
-    const panel = within(main).getByRole("tabpanel");
-    expect(["tab-chat", "tab-agent"]).toContain(panel.getAttribute("aria-labelledby"));
+    expect(main.querySelector('[id^="panel-"]')).not.toBeNull();
     expect(main.getAttribute("role")).toBeNull();
     const u = userEvent.setup();
     (document.activeElement instanceof HTMLElement) && document.activeElement.blur(); // boot leaves focus on the nav; start the walk from the top of the page
@@ -637,22 +630,18 @@ describe("fix pass 2026-11-01", () => {
     expect(document.activeElement).toBe(main);
   });
 
-  test("aria-controls is only on the selected tab, and always points at an element that exists", async () => {
+  test("aria-current is only on the current nav link, and the page it names exists", async () => {
     await boot();
     const u = await pick("MA4");
     await runIt(u);
     for (const id of ["agent", "page-a2a", "diagram"]) {
-      if (id.startsWith("page-")) await u.selectOptions(screen.getByTestId("nav-more"), id);
-      else await u.click(screen.getByTestId(`nav-${id}`));
-      const more = screen.getByTestId("nav-more").getAttribute("aria-controls");
-      if (id.startsWith("page-")) expect(document.getElementById(more)).not.toBeNull(); else expect(more).toBeNull();
-      for (const tab of within(screen.getByTestId("nav")).getAllByRole("tab")) {
-        const c = tab.getAttribute("aria-controls");
-        if (tab.getAttribute("aria-selected") === "true") expect(document.getElementById(c)).not.toBeNull();
-        else expect(c).toBeNull();
-      }
+      await u.click(screen.getByTestId(`nav-${id}`));
+      const current = navLinks().filter((l) => l.getAttribute("aria-current") === "page");
+      expect(current.map((l) => l.getAttribute("data-testid"))).toEqual([`nav-${id}`]);
+      expect(document.getElementById(`panel-${id}`)).not.toBeNull();
     }
   });
+
 
   test("Cmd/Ctrl/Alt+P is not the presenter hotkey; a bare P still is", async () => {
     seenModal(); // v2 stops every key reaching the page while the modal is open

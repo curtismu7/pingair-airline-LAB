@@ -27,7 +27,6 @@ import RunPanel from "./components/RunPanel";
 import DiagramView from "./components/DiagramView";
 import ExtraPage from "./components/ExtraPage";
 import RunHistory from "./components/RunHistory";
-import TalkTrack from "./components/TalkTrack";
 import AgentColumn, { statusOf } from "./components/AgentColumn";
 import EvidenceColumn from "./components/EvidenceColumn";
 import FullPageEvidence from "./components/FullPageEvidence";
@@ -41,7 +40,6 @@ import { isHandoff, routeOf } from "./handoff";
 import { chooseTab, cleanConfig, loadConfig, saveConfig, setView } from "./quickConfig";
 import { workspaceId } from "./workspace";
 import { loadResume, saveResume, takeReturn } from "./resume";
-import ShelfLink from "./components/ShelfLink.jsx";
 import VerifyMark from "./components/VerifyMark.jsx";
 import SignInDialog from "./components/SignInDialog";
 import ControlPlaneRail from "./components/ControlPlaneRail";
@@ -52,7 +50,7 @@ import { AgentSlot } from "./agent-run/AgentSlot.jsx";
 import { useRevealedHops } from "./agent-run/useRevealedHops.js";
 import { Json } from "./components/JsonPane.jsx";
 import { consoleGraphOf, prepareConsoleRun } from "./consoleData.js";
-import TopMenu from "./top-menu/TopMenu.jsx";
+import ShellBar from "./top-menu/ShellBar.jsx";
 import TalkTrackDialog from "./talk-track/TalkTrackDialog.jsx";
 import "./top-menu/top-menu.css";
 import "./layout.css";
@@ -66,7 +64,6 @@ export const BASE_NAV = [
   { id: "agent", label: "Agent detail" },
   { id: "runs", label: "Run history" },
   { id: "diagram", label: "Diagram" },
-  { id: "talk", label: "Talk track" },
   { id: "console", label: "Privilege Console" },
 ];
 // The Chat tab: the conversation only, none of the detail chrome. The Agent detail tab is the original page, unchanged.
@@ -81,7 +78,7 @@ export const MODE_LINES = {
   realFull: "You sign in for real; a run gets the agent's token and two token exchanges from your PingOne, then calls the SE Agent Gateway, for use cases the SE server serves. MA4, MA5, MA6, MA9 and MA11 also need their own settings; the rest run Mock, other approvals are simulated, and each hop says REAL, MOCK or NOT RUN.",
   realIdp: "A run makes two real calls to your PingOne (discovery and a client-credentials token, shown masked): identity provider only. The rest of the use case is not run.",
 };
-const PRESENTER_TALK = { agent: ["say-first", "tracks", "delegation", "live"], runs: ["honesty"], diagram: ["delegation", "obligations", "attacks"], talk: [], extra: ["obligations", "honesty"] };
+const PRESENTER_TALK = { agent: ["say-first", "tracks", "delegation", "live"], runs: ["honesty"], diagram: ["delegation", "obligations", "attacks"], extra: ["obligations", "honesty"] };
 const THEME_KEY = "cal.theme";
 const THEMES = [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]];
 
@@ -551,15 +548,6 @@ export default function App() {
   const signOut = async () => { await postJson("/api/signout", {}).catch(() => null); pendingRun.current = null; loadSignin(); setModeMsg("Signed out."); };
   const realTitle = info?.real?.label || "Real";
 
-  const onKeyNav = (e, i) => {
-    const fwd = e.key === "ArrowDown" || e.key === "ArrowRight";
-    if (!fwd && e.key !== "ArrowUp" && e.key !== "ArrowLeft") return;
-    e.preventDefault();
-    const next = BASE_NAV[(i + (fwd ? 1 : BASE_NAV.length - 1)) % BASE_NAV.length];
-    select(next.id);
-    document.getElementById(`tab-${next.id}`)?.focus();
-  };
-
   // The hosted build (mock only) has its own Mock line: it says hosted and simulated whatever the mode chip shows.
   const hosted = info?.hosted === true && typeof info.hostedBanner === "string";
   const modeLines = { mock: hosted ? MODE_LINES.hosted : MODE_LINES.mock, real: realLevel === "full" ? MODE_LINES.realFull : MODE_LINES.realIdp };
@@ -621,54 +609,28 @@ export default function App() {
   return (
     <div className="app" data-presenter={presenter ? "true" : undefined} data-text={cfg.text}>
       <button type="button" className="skip" onClick={() => document.getElementById("main")?.focus()} data-testid="skip">Skip to the main content</button>
-      <header className="shell-bar">
-        <div className="shell-brand">
-          <span className="shell-logo" aria-hidden="true">P</span>
-          <h1 className="shell-name">{AIRLINE.name} — Privilege in One Demo</h1>
-          <span className="shell-badge" data-testid="mode-badge">{mode === "live" ? "Real" : mode === "mock" ? "Mock" : "Mode ?"}</span>
-        </div>
-        {!presenter && (
-          <nav className="shell-nav" aria-label="Agent areas">
-            <div role="tablist" aria-orientation="horizontal" className="shell-nav__list" data-testid="nav">
-              {BASE_NAV.map((n, i) => (
-                <button key={n.id} id={`tab-${n.id}`} role="tab" type="button" aria-selected={current === n.id} aria-controls={current === n.id ? `panel-${n.id}` : undefined} tabIndex={current === n.id || (extraKey && i === 0) ? 0 : -1}
-                  onClick={() => select(n.id)} onKeyDown={(e) => onKeyNav(e, i)} data-testid={`nav-${n.id}`}>{n.label}</button>
-              ))}
-            </div>
-            {extraNav.length > 0 && (
-              <label className="shell-more">
-                <span className="sr-only">More pages</span>
-                <select id="tab-more" value={extraKey ? current : ""} onChange={(e) => { if (e.target.value) select(e.target.value); }} aria-controls={extraKey ? `panel-${current}` : undefined} data-current={extraKey ? "true" : undefined} data-testid="nav-more">
-                  <option value="">More ({extraNav.length})</option>
-                  {extraNav.map((n) => <option key={n.id} value={n.id} data-testid={`nav-${n.id}`}>{n.label}</option>)}
-                </select>
-              </label>
-            )}
-          </nav>
-        )}
-        <div className="shell-right">
-          <TopMenu
-            mode={{ value: mode === "live" ? "real" : "mock", onChange: (m) => chooseMode(m === "real" ? "live" : "mock"), realAvailable: hostedOnly ? false : Boolean(liveReason) && mode !== "live" ? false : null, realHint: liveReason || (hostedOnly ? HOSTED_REAL_NOTE : realTitle) }}
-            theme={{ value: theme, onChange: setTheme }}
-            present={{ active: presenter, onToggle: () => setPresenter((v) => !v), label: "Presenter (P)" }}
-            talkTrack={{ active: talkOpen, onToggle: () => setTalkOpen((v) => !v) }}
-            help={{ href: "https://github.com/curtismu7/pingair-airline-LAB#readme" }}
-            version={info?.version || null}
-            onReset={reset}
-            showSignIn={mode === "live" && realLevel === "full"}
-            signedIn={{ subject: signedIn ? (signin?.user?.name || "demo user") : null, onSignIn: () => setSignOpen(true), onSignOut: signOut }}
-            extra={{ node: <>{consoleControls}<button type="button" aria-expanded={qcOpen} aria-controls={qcOpen && current === "agent" && !page && consoleView === "details" ? "quick-config" : undefined} disabled={consoleView !== "details"} onClick={() => { setQcOpen((v) => !v); if (page || current !== "agent") select("agent"); }} data-testid="qc-open">Quick Config</button>{consoleView === "details" && <StoryToggle key={toggleKey} prefix={STORY_PREFIX} onChange={onStoryView} />}</>, sheet: <>{consoleSheetControls}<button type="button" className="tbtn" aria-expanded={qcOpen} disabled={consoleView !== "details"} onClick={() => { setQcOpen((v) => !v); if (page || current !== "agent") select("agent"); }} data-testid="qc-open-sheet">Quick Config</button>{consoleView === "details" && <StoryToggle key={toggleKey} prefix={STORY_PREFIX} onChange={onStoryView} />}</> }}          >
-            <ShelfLink url={info?.shelfUrl} headers={() => ({ "x-workspace": workspaceId() })} />
-            <VerifyMark id="pingair-airline-lab" headers={() => ({ "x-workspace": workspaceId() })} />
-          </TopMenu>
-          {storyOn ? <StoryBoundary onExit={leaveStory}><Suspense fallback={null}><StoryRoot mode={mode === "live" ? "real" : "mock"} ready={Boolean(mode)} onExit={leaveStory} prefix={STORY_PREFIX} /></Suspense></StoryBoundary> : null}
-          {hostedOnly && <span className="seg__note" id="real-hosted-note" data-testid="real-hosted-note">{HOSTED_REAL_NOTE}</span>}
-          {/* rule 19: the Real option in the shared TopMenu carries data-testid="mode-real" itself; no alias needed. */}
-        </div>
-      </header>
+      <ShellBar
+        brand={{ mark: "P", name: AIRLINE.name }}
+        nav={presenter ? undefined : { items: [...BASE_NAV, ...extraNav].map(({ id, label }) => ({ id, label })), current, onSelect: select }}
+        mode={{ value: mode === "live" ? "real" : "mock", onChange: (m) => chooseMode(m === "real" ? "live" : "mock"), realAvailable: hostedOnly ? false : Boolean(liveReason) && mode !== "live" ? false : null, realHint: liveReason || (hostedOnly ? HOSTED_REAL_NOTE : realTitle) }}
+        theme={{ value: theme, onChange: setTheme }}
+        present={{ active: presenter, onToggle: () => setPresenter((v) => !v), label: "Presenter (P)" }}
+        talkTrack={{ active: talkOpen, onToggle: () => setTalkOpen((v) => !v) }}
+        help={{ href: "https://github.com/curtismu7/pingair-airline-LAB#readme" }}
+        version={info?.version || null}
+        onReset={reset}
+        shelfUrl={info?.shelfUrl}
+        shelf={{ headers: () => ({ "x-workspace": workspaceId() }), credentials: "omit" }}
+        showSignIn={mode === "live" && realLevel === "full"}
+        signedIn={{ subject: signedIn ? (signin?.user?.name || "demo user") : null, onSignIn: () => setSignOpen(true), onSignOut: signOut }}
+        extra={{ node: <>{consoleControls}{consoleView === "details" && <StoryToggle key={toggleKey} prefix={STORY_PREFIX} onChange={onStoryView} />}<VerifyMark id="pingair-airline-lab" headers={() => ({ "x-workspace": workspaceId() })} /></>, sheet: <>{consoleSheetControls}{consoleView === "details" && <StoryToggle key={toggleKey} prefix={STORY_PREFIX} onChange={onStoryView} />}</> }}
+      />
+      {storyOn ? <StoryBoundary onExit={leaveStory}><Suspense fallback={null}><StoryRoot mode={mode === "live" ? "real" : "mock"} ready={Boolean(mode)} onExit={leaveStory} prefix={STORY_PREFIX} /></Suspense></StoryBoundary> : null}
+      {hostedOnly && <span className="seg__note" id="real-hosted-note" data-testid="real-hosted-note">{HOSTED_REAL_NOTE}</span>}
       <div className="statusline">
         <span className="chip" data-testid="mode" data-catalog="">Mode: {mode || (modeFailed ? "unknown" : "...")}{mode === "live" ? (realLevel === "full" ? " (real: sign-in, token exchange, Agent Gateway)" : " (real calls, identity provider only)") : mode === "mock" ? " (engine, offline)" : modeFailed ? " (server did not answer)" : ""}</span>
         <span className="chip" data-testid="workspace">Workspace: {workspaceId()}</span>
+        {consoleView === "details" && <button type="button" aria-expanded={qcOpen} aria-controls={qcOpen && current === "agent" && !page ? "quick-config" : undefined} onClick={() => { setQcOpen((v) => !v); if (page || current !== "agent") select("agent"); }} data-testid="qc-open">Quick Config</button>}
         {modeMsg && <p className="notice" role="status" data-testid="mode-msg">{modeMsg}</p>}
       </div>
       <p className="sr-only" role="status" aria-live="polite">{resetMsg}</p>
@@ -678,7 +640,7 @@ export default function App() {
         agent={consoleAgent}
         graph={consoleGraphOf(consoleDiagram, consoleRun.run?.hops || [])}
         details={(slot) => <main className="content" id="main" tabIndex={-1}>
-          <div id={`panel-${current}`} role="tabpanel" aria-labelledby={extraKey ? "tab-more" : `tab-${current}`}>
+          <div id={`panel-${current}`}>
             {error && <p className="app-error" role="alert">Could not load the lab ({error}). Is the server running?</p>}
             {presenter && story && sayIds.length > 0 && (
               <aside className="say" data-testid="presenter-say" aria-label="Talk track">
@@ -694,7 +656,6 @@ export default function App() {
             {current === "agent" && !page && agentDetail(slot)}
             {current === "runs" && <RunHistory refresh={runCount} />}
             {current === "diagram" && <DiagramView vertical={vertical} resetSignal={resetSignal} lastRun={last} real={mode === "live"} />}
-            {current === "talk" && (story ? <TalkTrack talk={story.talkTrack} /> : <p className="muted">{error ? "The talk track could not be loaded." : "Loading..."}</p>)}
             {current === "console" && <PrivilegeConsole catalog={catalog} selectedId={selectedId} onPickScene={(id) => { select("agent"); pick(id); const u = allUc.find((x) => x.id === id); if (u) startRun(u, null, personaFor(u) || persona); }} />}
             {extraKey && opened[extraKey] && <ExtraPage opens={extraKey} entry={opened[extraKey]} />}
           </div>

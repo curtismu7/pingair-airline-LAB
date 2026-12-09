@@ -76,11 +76,12 @@ beforeEach(() => { window.location.hash = ""; window.sessionStorage.clear(); win
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); window.history.replaceState(null, "", "/"); });
 
 describe("Agno layout: setup sidebar, agent column, evidence column", () => {
-  test("the shell bar holds the app name, the pill nav, Mock | Real, Quick Config, Reset, Presenter and the theme; no simulation banner follows it", async () => {
+  test("the shell bar holds the app name, the nav, Mock | Real, Reset, Presenter and the theme (Quick Config is not in it); no simulation banner follows it", async () => {
     await boot();
     const bar = document.querySelector(".shell-bar");
-    expect(within(bar).getByRole("heading", { level: 1 }).textContent).toBe(`${AIRLINE.name} — Privilege in One Demo`);
-    for (const id of ["nav", "top-menu", "qc-open", "reset", "presenter", "view-menu"]) expect(within(bar).getByTestId(id)).toBeTruthy();
+    expect(within(bar).getByTestId("shell-brand").textContent).toContain(AIRLINE.name);
+    for (const id of ["nav-chat", "top-menu", "reset", "presenter", "view-menu"]) expect(within(bar).getByTestId(id)).toBeTruthy();
+    expect(within(bar).queryByTestId("qc-open")).toBeNull(); // Quick Config is a Details control, in the status line under the bar
     expect(screen.queryByTestId("banner")).toBeNull();
     expect(bar.nextElementSibling.getAttribute("data-testid")).not.toBe("banner");
     expect(bar.nextElementSibling.matches(".banner")).toBe(false);
@@ -502,7 +503,7 @@ describe("Agent to agent page (owner, 2026-11-09: keep it)", () => {
     expect(within(ev).getByTestId("go-deeper").textContent).toMatch(/Go deeper in meridian-a2a-hop/);
     expect(within(ev).getByTestId("deeper-open").getAttribute("data-href")).toBe("../meridian-a2a-hop/?from=pingair-airline&uc=UC2&vertical=airlines&user=emma.hartley");
     expect(screen.getByTestId("nav-page-a2a").textContent).toBe("Agent to agent"); // the page's entry under More pages
-    await u.selectOptions(screen.getByTestId("nav-more"), "page-a2a");
+    await u.click(screen.getByTestId("nav-page-a2a"));
     expect(window.location.hash).toBe("#page-a2a");
     const page = await screen.findByTestId("extra-a2a");
     expect(within(page).getByRole("heading", { level: 2 }).textContent).toBe("Agent to agent");
@@ -601,7 +602,7 @@ describe("evidence views, Quick Config and the full-page diagrams", () => {
     const u = userEvent.setup();
     await screen.findByTestId("page-sequence");
     expect(screen.queryByTestId("agent-column")).toBeNull();
-    expect(screen.getByTestId("nav-agent").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("nav-agent").getAttribute("aria-current")).toBe("page");
     expect(screen.getByTestId("full-empty")).toBeTruthy();
     await u.type(screen.getByTestId("search"), "govern");
     expect(screen.queryByTestId("uc-MA9")).toBeNull(); // guided: no diagram here
