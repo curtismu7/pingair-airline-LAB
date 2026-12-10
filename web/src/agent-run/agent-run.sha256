@@ -1,6 +1,6 @@
 # sha256 of the files apps copy unchanged into web/src/agent-run/. Re-pin in shared/agent-run: shasum -a 256 $(tail -n +2 agent-run.sha256 | sed "s/^.*  //")
 3d86c9af13140b0bfda436fe7a3fe5ea71585bffb6cc1ac256184f0f0a8380ba  agent-run.css
-430381da959b009e5bf504819c01b6743a44b15b175e33fe5d44d0ea49ed3be2  agent-run.test.jsx
+282974fb6cb1e97679b4471c5691bb43dcfce91780863e9d766fa81aaf898035  agent-run.test.jsx
 b7c77a8350ccf1c1161da3d0b40eb3659a5463dd677f4a8ee09d4309a4269ad5  agentColumnMoves.test.jsx
 abeb3d3ff9f225becd125903fc91ee76ec5fd3c75470ecf57b29333a1b617227  agentPlacement.js
 69f3ea781e224979a27e9397c82b76ff1687af094b6c052ef9b95f2c999de92e  agentPlacement.test.jsx
