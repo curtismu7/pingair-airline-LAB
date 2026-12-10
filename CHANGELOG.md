@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Agent activity and Token chain show the dancing Ping mark while a run is coming (2026-12-10, owner): re-vendored the shared agent-run kit from AI-DEMO-Standalone #1292.
 - Phone Console chat (2026-12-10): on screens up to 600px wide, this lab's composer drops the What to type heading and the agent header line (the list itself stays above the input) and keeps the input, Step and Send on one row, so Send and the conversation stay visible in the shared 160px Chat.
 - Console presets type into the prompt box, and Mock pauses before it answers (2026-12-10, owner): a picked preset is typed into the field and then sent (a click or key while typing calls it off; reduced motion fills at once); a Mock run answers after 0.9s so the agent is seen working. Real is unchanged.
 - Console kit re-vendored from AI-DEMO-Standalone PR 1247 (2026-12-10): the kit's column widths and diagram fit, plus typed presets, panels that reach the page bottom and a refit that glides. This lab draws its own composer, so it now resolves the Console's preset request itself (`components/AgentColumn.jsx`).
