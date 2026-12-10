@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, lazy, Suspense } from "react";
+import { MOCK_THINK_MS, typePrompt } from "./typing.js";
 import { flushSync } from "react-dom";
 import StoryToggle, { storyKey, readView } from "./story/StoryToggle.jsx";
 import { AIRLINE } from "./brand/airlineBrand.js";
@@ -380,6 +381,8 @@ export default function App() {
       // a fallback is "scripted"). A picked or previewed run sends neither.
       const typed = turn && turn.how !== "picked" ? { said: String(turn.said).slice(0, 400), brain: turn.how === "llm" ? "llama" : "scripted" } : {};
       const res = await postJson(`/api/run/${encodeURIComponent(u.id)}`, { vertical, persona: who, ...typed }, { traceparent: newTraceparent() }).catch(() => ({ ok: false, status: 0, body: { error: "network", detail: "The server did not answer. Is it running?" } }));
+      // Mock answers in milliseconds; a short pause lets the audience see the agent working (owner 2026-12-10).
+      if (mode === "mock" && import.meta.env.MODE !== "test") await new Promise((done) => setTimeout(done, MOCK_THINK_MS));
       if (mine !== runSeq.current) return; // a Reset or a newer run took over
       setRunning(false);
       try { window.dispatchEvent(new CustomEvent("ma:run-end", { detail: { ok: res.status !== 0 } })); } catch { /* no window events */ }
@@ -558,6 +561,19 @@ export default function App() {
   const lastTurn = shownTurns[shownTurns.length - 1];
   const showHandoff = Boolean(uc && isHandoff(uc) && !evRun);
   const onConsoleAsk = useCallback((text) => say(text, "preset").then(() => setDraft((current) => current === String(text).slice(0, 400) ? "" : current)), [say]); // clear the submitted preset only when a failed or newer draft has not taken its place
+  // A preset is typed into the prompt box and then sent (owner 2026-12-10). A click or a key while it types calls it off.
+  const stopTypingRef = useRef(() => {});
+  const stopTyping = useCallback(() => { stopTypingRef.current(); stopTypingRef.current = () => {}; }, []);
+  useEffect(() => stopTyping, [stopTyping]);
+  const askPreset = useCallback((text) => {
+    stopTyping();
+    if (import.meta.env.MODE === "test" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setDraft(text); onConsoleAsk(text); return; }
+    const unlisten = () => { document.removeEventListener("pointerdown", stopTyping, true); document.removeEventListener("keydown", stopTyping, true); };
+    const cancel = typePrompt(String(text), setDraft, () => { unlisten(); stopTypingRef.current = () => {}; onConsoleAsk(text); });
+    stopTypingRef.current = () => { cancel(); unlisten(); };
+    document.addEventListener("pointerdown", stopTyping, true);
+    document.addEventListener("keydown", stopTyping, true);
+  }, [onConsoleAsk, stopTyping]);
   const consoleStep = {
     disabled: !revealRun || !consoleLive.total || consoleLive.revealed >= consoleLive.total,
     onStep: consoleLive.stepForward,
@@ -636,7 +652,7 @@ export default function App() {
       <p className="sr-only" role="status" aria-live="polite">{resetMsg}</p>
       <ConsoleViews labId="/pingair-airline/" externalHeader onViewChange={onConsoleDestination}
         busy={busy} prompts={prompts.filter((p) => routeOf(p.uc || p.id).route !== "Hand off").map((p) => ({ ...p, id: p.id || p.uc }))} usedPrompts={turns.map((t) => t.said).filter(Boolean)}
-        onFill={setDraft} onAsk={onConsoleAsk}
+        onAsk={askPreset}
         agent={consoleAgent}
         graph={consoleGraphOf(consoleDiagram, consoleRun.run?.hops || [])}
         details={(slot) => <main className="content" id="main" tabIndex={-1}>
