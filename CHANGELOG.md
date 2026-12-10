@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phone Console chat (2026-12-10): on screens up to 600px wide, this lab's composer hides the What to type list (the Preset prompts column below offers the same prompts) and keeps the input, Step and Send on one row, so Send and the conversation stay visible in the shared 160px Chat.
 - Console presets type into the prompt box, and Mock pauses before it answers (2026-12-10, owner): a picked preset is typed into the field and then sent (a click or key while typing calls it off; reduced motion fills at once); a Mock run answers after 0.9s so the agent is seen working. Real is unchanged.
 - Console kit re-vendored from AI-DEMO-Standalone PR 1247 (2026-12-10): the kit's column widths and diagram fit, plus typed presets, panels that reach the page bottom and a refit that glides. This lab draws its own composer, so it now resolves the Console's preset request itself (`components/AgentColumn.jsx`).
 - Diagram colour (2026-12-09, owner): re-vendored the shared agent-run kit from AI-DEMO-Standalone PR 1239 (b843f8c8). Console box outlines are 2px in each actor's lane colour and arrows carry their actor colour before the run too (dashed and faded until revealed).
