@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, lazy, Suspense } from "react";
+import { MOCK_THINK_MS } from "./typing.js";
 import { flushSync } from "react-dom";
 import StoryToggle, { storyKey, readView } from "./story/StoryToggle.jsx";
 import { AIRLINE } from "./brand/airlineBrand.js";
@@ -380,6 +381,8 @@ export default function App() {
       // a fallback is "scripted"). A picked or previewed run sends neither.
       const typed = turn && turn.how !== "picked" ? { said: String(turn.said).slice(0, 400), brain: turn.how === "llm" ? "llama" : "scripted" } : {};
       const res = await postJson(`/api/run/${encodeURIComponent(u.id)}`, { vertical, persona: who, ...typed }, { traceparent: newTraceparent() }).catch(() => ({ ok: false, status: 0, body: { error: "network", detail: "The server did not answer. Is it running?" } }));
+      // Mock answers in milliseconds; a short pause lets the audience see the agent working (owner 2026-12-10).
+      if (mode === "mock" && import.meta.env.MODE !== "test") await new Promise((done) => setTimeout(done, MOCK_THINK_MS));
       if (mine !== runSeq.current) return; // a Reset or a newer run took over
       setRunning(false);
       try { window.dispatchEvent(new CustomEvent("ma:run-end", { detail: { ok: res.status !== 0 } })); } catch { /* no window events */ }
@@ -564,7 +567,7 @@ export default function App() {
     title: consoleLive.playing ? "Pause the automatic reveal and reveal the next entry; sends nothing" : "Reveal one entry from the current run; sends nothing",
   };
   const consoleAgent = <AgentColumn agent={cast.castAgent} brand={cast.castBrand} userId={userId} vertical={vertical} verticalLabel={verticalLabel} stub={stub} prompts={prompts} turns={shownTurns}
-    status={busy ? "running" : statusOf(lastTurn)} onSay={say} onHop={onHop} onPreview={preview} running={busy} text={draft} setText={setDraft} step={consoleStep} />;
+    status={busy ? "running" : statusOf(lastTurn)} onSay={say} onHop={onHop} onPreview={preview} running={busy} text={draft} setText={setDraft} step={consoleStep} onPreset={onConsoleAsk} />;
   const agentDetail = (slot) => (
     <div className="agno" data-several={several ? "true" : undefined}>
       {!presenter && (
@@ -636,7 +639,6 @@ export default function App() {
       <p className="sr-only" role="status" aria-live="polite">{resetMsg}</p>
       <ConsoleViews labId="/pingair-airline/" externalHeader onViewChange={onConsoleDestination}
         busy={busy} prompts={prompts.filter((p) => routeOf(p.uc || p.id).route !== "Hand off").map((p) => ({ ...p, id: p.id || p.uc }))} usedPrompts={turns.map((t) => t.said).filter(Boolean)}
-        onFill={setDraft} onAsk={onConsoleAsk}
         agent={consoleAgent}
         graph={consoleGraphOf(consoleDiagram, consoleRun.run?.hops || [])}
         details={(slot) => <main className="content" id="main" tabIndex={-1}>
