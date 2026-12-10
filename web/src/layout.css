@@ -238,6 +238,16 @@ details.evwhy > .steps, details.evwhy > .plain, details.evwhy > .muted { margin:
    existing agent inside that slot and keep all starter/chat content in its own scroll region. */
 .console-chat .agentcol { position: static; flex: 1 1 0; }
 .console-chat .agentcol:not([data-talking]) .agentcol__scroll { overflow-y: auto; }
+/* Phone: the shared Console gives Chat 160px (console-first viewport spec), and Send must stay visible in it. The What to type list stays above
+   the input (owner rule); its heading, the agent header line and the row padding give up the room. */
+@media (max-width: 600px) {
+  .console-chat .wtt .kicker, .console-chat .agentcol__head { display: none; }
+  .console-chat .wtt { margin: 0 0 4px; }
+  .console-chat .agentcol__scroll { padding: 4px 8px; flex: 1 1 0; }
+  .console-chat .agentcol__foot { padding: 6px 8px; }
+  .console-chat .agentcol .composer { flex-wrap: nowrap; gap: 6px; }
+  .console-chat .composer button { flex: 0 0 auto; min-height: 44px; padding-inline: 10px; }
+}
 
 /* Rule 27 panel in the evidence column: the vendored panel stacks its table by VIEWPORT width (760px), but here the column is about 590px wide at a 1280px
    viewport, so the Outcome pill ran over the Message. The same stacked layout, switched on by the column's own width. The vendored file is not edited. */
