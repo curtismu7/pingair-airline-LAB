@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, lazy, Suspense } from "react";
-import { MOCK_THINK_MS, typePrompt } from "./typing.js";
+import { MOCK_THINK_MS } from "./typing.js";
 import { flushSync } from "react-dom";
 import StoryToggle, { storyKey, readView } from "./story/StoryToggle.jsx";
 import { AIRLINE } from "./brand/airlineBrand.js";
@@ -561,26 +561,13 @@ export default function App() {
   const lastTurn = shownTurns[shownTurns.length - 1];
   const showHandoff = Boolean(uc && isHandoff(uc) && !evRun);
   const onConsoleAsk = useCallback((text) => say(text, "preset").then(() => setDraft((current) => current === String(text).slice(0, 400) ? "" : current)), [say]); // clear the submitted preset only when a failed or newer draft has not taken its place
-  // A preset is typed into the prompt box and then sent (owner 2026-12-10). A click or a key while it types calls it off.
-  const stopTypingRef = useRef(() => {});
-  const stopTyping = useCallback(() => { stopTypingRef.current(); stopTypingRef.current = () => {}; }, []);
-  useEffect(() => stopTyping, [stopTyping]);
-  const askPreset = useCallback((text) => {
-    stopTyping();
-    if (import.meta.env.MODE === "test" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setDraft(text); onConsoleAsk(text); return; }
-    const unlisten = () => { document.removeEventListener("pointerdown", stopTyping, true); document.removeEventListener("keydown", stopTyping, true); };
-    const cancel = typePrompt(String(text), setDraft, () => { unlisten(); stopTypingRef.current = () => {}; onConsoleAsk(text); });
-    stopTypingRef.current = () => { cancel(); unlisten(); };
-    document.addEventListener("pointerdown", stopTyping, true);
-    document.addEventListener("keydown", stopTyping, true);
-  }, [onConsoleAsk, stopTyping]);
   const consoleStep = {
     disabled: !revealRun || !consoleLive.total || consoleLive.revealed >= consoleLive.total,
     onStep: consoleLive.stepForward,
     title: consoleLive.playing ? "Pause the automatic reveal and reveal the next entry; sends nothing" : "Reveal one entry from the current run; sends nothing",
   };
   const consoleAgent = <AgentColumn agent={cast.castAgent} brand={cast.castBrand} userId={userId} vertical={vertical} verticalLabel={verticalLabel} stub={stub} prompts={prompts} turns={shownTurns}
-    status={busy ? "running" : statusOf(lastTurn)} onSay={say} onHop={onHop} onPreview={preview} running={busy} text={draft} setText={setDraft} step={consoleStep} />;
+    status={busy ? "running" : statusOf(lastTurn)} onSay={say} onHop={onHop} onPreview={preview} running={busy} text={draft} setText={setDraft} step={consoleStep} onPreset={onConsoleAsk} />;
   const agentDetail = (slot) => (
     <div className="agno" data-several={several ? "true" : undefined}>
       {!presenter && (
@@ -652,7 +639,6 @@ export default function App() {
       <p className="sr-only" role="status" aria-live="polite">{resetMsg}</p>
       <ConsoleViews labId="/pingair-airline/" externalHeader onViewChange={onConsoleDestination}
         busy={busy} prompts={prompts.filter((p) => routeOf(p.uc || p.id).route !== "Hand off").map((p) => ({ ...p, id: p.id || p.uc }))} usedPrompts={turns.map((t) => t.said).filter(Boolean)}
-        onAsk={askPreset}
         agent={consoleAgent}
         graph={consoleGraphOf(consoleDiagram, consoleRun.run?.hops || [])}
         details={(slot) => <main className="content" id="main" tabIndex={-1}>

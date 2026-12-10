@@ -1,4 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
+import { AgentPresetContext } from "../agent-run/AgentSlot";
+import { typePrompt } from "../typing";
 import { outcomeState } from "../lib";
 import { routeOf } from "../handoff";
 import { Tag } from "./Bits";
@@ -80,7 +82,7 @@ function Starters({ agent, brand, prompts, onSay, stub }) {
   );
 }
 
-export default function AgentColumn({ agent, brand, userId, vertical, verticalLabel, stub, prompts, turns, status, onSay, onHop, onPreview, running, text, setText, step }) {
+export default function AgentColumn({ agent, brand, userId, vertical, verticalLabel, stub, prompts, turns, status, onSay, onHop, onPreview, running, text, setText, step, onPreset }) {
   const endRef = useRef(null);
   // Keep the newest reply in view inside the column's own scroller (never scrollIntoView, which would also scroll the page).
   useEffect(() => {
@@ -94,6 +96,28 @@ export default function AgentColumn({ agent, brand, userId, vertical, verticalLa
     box.scrollTop = Math.max(0, top);
   }, [turns.length, turns[turns.length - 1]?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const [word, state] = STATUS[status] || STATUS.idle;
+  // This lab draws its own composer, so it resolves the shared Console's preset request itself: the prompt is typed into the box, held, then
+  // sent once (owner 2026-12-10). A click or a key while it types calls it off. Reduced motion (or no matchMedia) sends at once.
+  const preset = useContext(AgentPresetContext);
+  const latest = useRef({});
+  latest.current = { preset, onPreset, setText };
+  const sentAtOnce = useRef(null);
+  useEffect(() => {
+    const request = latest.current.preset;
+    if (!request) return undefined;
+    const send = () => { request.done(); latest.current.onPreset(request.text); };
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches !== false) {
+      if (sentAtOnce.current !== request.id) { sentAtOnce.current = request.id; latest.current.setText(request.text); send(); }
+      return undefined;
+    }
+    let cancel;
+    const unlisten = () => { document.removeEventListener("pointerdown", stop, true); document.removeEventListener("keydown", stop, true); };
+    const stop = () => { cancel(); unlisten(); request.cancel(); };
+    cancel = typePrompt(String(request.text), (value) => latest.current.setText(value), () => { unlisten(); send(); });
+    document.addEventListener("pointerdown", stop, true);
+    document.addEventListener("keydown", stop, true);
+    return () => { cancel(); unlisten(); };
+  }, [preset?.id]);
   const send = (e) => { e.preventDefault(); if (!text.trim() || running) return; onSay(text, "typed"); setText(""); };
   return (
     <section className="agentcol" aria-label="Agent" data-testid="agent-column" data-talking={turns.length ? "true" : undefined}>

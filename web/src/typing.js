@@ -2,8 +2,8 @@
 // pause so a run looks like one. Both are presentation only: Real timing is whatever Real takes, and reduced motion skips the typing.
 export const MOCK_THINK_MS = 900;
 
-// Types `text` through onText a few characters at a time (about 1.2s at most), pauses, then calls onDone. Returns a cancel function.
-export function typePrompt(text, onText, onDone, { tickMs = 25, settleMs = 350, ticks = 48 } = {}) {
+// Types `text` through onText a few characters at a time (about 1.2s at most), holds, then calls onDone. Returns a cancel function.
+export function typePrompt(text, onText, onDone, { tickMs = 25, settleMs = 600, ticks = 48 } = {}) {
   const step = Math.max(1, Math.ceil(text.length / ticks));
   let typed = 0;
   let timer;
