@@ -245,7 +245,7 @@ details.evwhy > .steps, details.evwhy > .plain, details.evwhy > .muted { margin:
   .console-chat .agentcol__scroll { padding: 4px 8px; flex: 1 1 0; }
   .console-chat .agentcol__foot { padding: 6px 8px; }
   .console-chat .agentcol .composer { flex-wrap: nowrap; gap: 6px; }
-  .console-chat .agentcol .composer > button { flex: 0 0 auto; min-height: 44px; padding-inline: 10px; }
+  .console-chat .composer button { flex: 0 0 auto; min-height: 44px; padding-inline: 10px; }
 }
 
 /* Rule 27 panel in the evidence column: the vendored panel stacks its table by VIEWPORT width (760px), but here the column is about 590px wide at a 1280px
