@@ -1,3 +1,4 @@
+import PingSpinner from "./PingSpinner";
 import { Children, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ShellBar from "../top-menu/ShellBar.jsx";
@@ -194,6 +195,9 @@ function Console({ prompts = [], busy = false, presetPending = false, onPreset, 
     {typeof run.retry === "function" && <button type="button" className="console-retry" onClick={run.retry}>Try evidence again</button>}
   </div> : <p className="console-empty console-evidence-state" role="status" aria-label="Loading prepared evidence" data-testid="evidence-pending">{pendingText}</p>;
   const used = new Set(usedPrompts.map(norm));
+  // Until a run's first entry (or first token) is on screen, its panel shows the dancing Ping mark, so the visitor knows it is coming.
+  const awaiting = !evidenceFailed && !held && Boolean(busy || presetPending || run?.live?.playing);
+  const waiting = (label) => <div className="console-evidence-wait"><PingSpinner size={56} label={label} /></div>;
   const explain = typeof intro?.step === "function" ? intro.step : () => null;
   const hasDiagram = hops.length > 0 || Boolean(graph?.nodes?.length);
   const popToken = selectedToken && <TokensView shown={evidenceHops} selectedTokenId={selectedToken.id} onSelectToken={selectTokenId} selected={selectedToken.seen[0]?.n} onSelect={selectTokenStep} JsonView={run?.JsonView} expectAct={run?.expectAct} />;
@@ -205,7 +209,7 @@ function Console({ prompts = [], busy = false, presetPending = false, onPreset, 
         <h2 className="console-label">How your agent works</h2>
         {refusal && <p className="console-refusal" role="status" data-testid="console-refusal"><strong>Refused at {refusal.hop.to}</strong>: {refusal.reason}</p>}
         {!!hops.length && !evidenceUnavailable && (() => { const p = runProgress({ hops, shown, decision: run?.decision }); return <p className="sr-only" role="status" data-testid="console-progress-status" data-state={p.state}>{p.accessible}</p>; })()}
-        <div className="console-diagram__canvas" data-testid="console-diagram-canvas" data-empty={!hops.length ? "true" : undefined} data-max-zoom={diagram.maxZoom} style={{ height: diagram.height }}>
+        <div className="console-diagram__canvas" data-testid="console-diagram-canvas" data-empty={!hops.length ? "true" : undefined} style={{ height: diagram.height }}>
           {hasDiagram && !evidenceUnavailable ? <TopologyView hops={hops} shown={shown} selected={run?.selected} onSelect={select} graph={graph} JsonView={run?.JsonView} runKey={run?.runKey} futureEdges fitRoutes poppyFlow={poppyFlow} explain={intro?.node} /> : evidenceUnavailable ? evidenceState("Reading the run’s evidence. The request flow will appear when it is ready.") : null}
         </div>
         {!hops.length && !evidenceUnavailable && <p className="console-empty" data-testid="console-empty-run">Ask the agent a question. Only the steps the run actually reports will appear here.</p>}
@@ -235,7 +239,7 @@ function Console({ prompts = [], busy = false, presetPending = false, onPreset, 
         <EvidencePanel name="Agent activity" className="console-trace" collapsed={traceCollapsed} onToggle={() => setTraceCollapsed((value) => !value)} height={traceHeight.height}>{(collapsed, toggle, bodyId) => <>
           <h2 className="console-label"><span className="console-label__title">Agent activity</span>{toggle}</h2>
           {!collapsed && <div id={bodyId} className="console-panel-body">
-            {evidenceUnavailable ? evidenceState("Reading the run’s evidence. Activity will appear when it is ready.") : !shown.length ? <p className="console-empty">No trace entries yet. The run’s own requests and responses appear here.</p> : (
+            {awaiting && !(evidenceUnavailable ? 0 : shown.length) ? waiting("Agent activity is on its way…") : evidenceUnavailable ? evidenceState("Reading the run’s evidence. Activity will appear when it is ready.") : !shown.length ? <p className="console-empty">No trace entries yet. The run’s own requests and responses appear here.</p> : (
               <ol className="console-trace__list">{shown.filter(Boolean).map((h) => <TraceEntry key={h.n} hop={h} hops={evidenceHops} expanded={traceExpanded === h.n} onExpand={(n) => { setTraceExpanded(n); if (n != null) select(n); }} onPop={() => setExpanded({ kind: "trace", id: h.n })} JsonView={run?.JsonView} labId={labId} explanation={explain(h)} />)}</ol>
             )}
           </div>}
@@ -245,7 +249,7 @@ function Console({ prompts = [], busy = false, presetPending = false, onPreset, 
         <EvidencePanel name="Active Tokens" className="console-tokens" collapsed={tokensCollapsed} onToggle={() => setTokensCollapsed((value) => !value)} height={tokensHeight.height}>{(collapsed, toggle, bodyId) => <>
           <h2 className="console-label"><span className="console-label__title">Token chain</span><span className="console-count" aria-label={tokenCount == null ? "Active token count unavailable" : `${tokenCount} active tokens`}>{tokenCount ?? "—"}</span>{run?.mode === "mock" && <span>MOCK</span>}{toggle}</h2>
           {!collapsed && <div id={bodyId} className="console-panel-body">
-            {evidenceUnavailable ? evidenceState("Reading run evidence. Active tokens will appear when they are ready.") : !tokenCount ? <p className="console-empty" data-testid="tokens-empty">{evidenceHops.length ? "No tokens in the revealed entries yet." : hops.length ? "No token is visible yet. Reveal a step that carries one." : "No token has been carried yet. Nothing is fabricated for an empty run."}</p> : (
+            {awaiting && !tokenCount ? waiting("Token chain is on its way…") : evidenceUnavailable ? evidenceState("Reading run evidence. Active tokens will appear when they are ready.") : !tokenCount ? <p className="console-empty" data-testid="tokens-empty">{evidenceHops.length ? "No tokens in the revealed entries yet." : hops.length ? "No token is visible yet. Reveal a step that carries one." : "No token has been carried yet. Nothing is fabricated for an empty run."}</p> : (
               <ol className="console-token__list">{tokensOf(evidenceHops).map((token) => <ConsolidatedToken key={token.id} token={token} mode={run?.mode} JsonView={run?.JsonView} onPop={() => selectTokenId(token.id)} />)}</ol>
             )}
           </div>}

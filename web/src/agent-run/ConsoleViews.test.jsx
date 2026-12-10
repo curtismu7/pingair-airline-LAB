@@ -143,7 +143,7 @@ describe("29.1-29.3: one persistent agent, Console default, one shell", () => {
     expect(screen.getByTestId("unchanged-details")).toContainElement(host);
     expect(screen.getByLabelText("Persistent draft")).toHaveValue("survives Strict Effects");
     expect(document.querySelectorAll(".ca-agent-host")).toHaveLength(1);
-    view.unmount();
+    cleanup();
     expect(document.querySelector(".ca-agent-host")).toBeNull();
   });
 
@@ -1029,6 +1029,17 @@ describe("Console flow, details and adjustable working widths", () => {
     }
   });
 
+  test("while a run is pending and nothing has arrived, both evidence panels show the dancing Ping mark; entries replace it", () => {
+    fixture({ busy: true, run: { hops: [], shown: [] } });
+    const trace = () => document.querySelector(".console-trace"), tokens = () => document.querySelector(".console-tokens");
+    expect(within(trace()).getByTestId("ping-spinner")).toHaveAccessibleName("Agent activity is on its way…");
+    expect(within(tokens()).getByTestId("ping-spinner")).toHaveAccessibleName("Token chain is on its way…");
+    cleanup();
+    fixture({ busy: false, run: { hops: [], shown: [] } });
+    expect(within(trace()).queryByTestId("ping-spinner")).toBeNull();
+    expect(within(tokens()).queryByTestId("ping-spinner")).toBeNull();
+  });
+
   test("the desktop diagram and Chat leave room for the composer while narrower views retain reading space", () => {
     // jsdom has no layout: make this first fixture explicitly wide, like its production desktop counterpart.
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function () { return this.classList.contains("console-grid") ? 1180 : 0; });
@@ -1704,12 +1715,11 @@ describe("29.4-29.7: run-backed diagram, prompts, trace, tokens and Step", () =>
     expect(60 * viewport.zoom + viewport.y).toBeLessThanOrEqual(200);
   });
 
-  test("a canvas dragged taller draws the supplied graph larger; without that it stays at 1:1", async () => {
-    expect((await suppliedFit(suppliedCanvas(540))).zoom).toBe(1);
+  test("a canvas dragged taller never draws the boxes past their own size", async () => {
     const tall = suppliedCanvas(540);
     tall.dataset.maxZoom = "2";
     const viewport = await suppliedFit(tall);
-    expect(viewport.zoom).toBe(2);
+    expect(viewport.zoom).toBe(1);
     expect(-90 * viewport.zoom + viewport.y).toBeGreaterThanOrEqual(0);
     expect(60 * viewport.zoom + viewport.y).toBeLessThanOrEqual(540);
   });

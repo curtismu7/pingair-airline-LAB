@@ -132,6 +132,7 @@
 .console-diagram__resize > span { display: block; width: 42px; height: 4px; border-top: 1px solid currentColor; border-bottom: 1px solid currentColor; }
 .console-diagram__resize:hover, .console-diagram__resize:focus-visible { color: var(--console-link); outline: 2px solid var(--console-link); outline-offset: -2px; }
 .console-side { display: flex; flex-direction: column; background: var(--console-head); }
+.console-evidence-wait { display: flex; justify-content: center; padding: 28px 4px; }
 .console-panel-body { padding: 10px 12px; overflow: auto; flex: 1; min-height: 0; scrollbar-color: var(--console-border) transparent; }
 .console-category-select { display: block; padding: 10px 12px 0; }
 .console-category-select .console-label { min-height: 0; padding: 0 0 4px; border: 0; color: var(--console-muted); }
